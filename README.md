@@ -15,6 +15,7 @@ It wires the hexagonal domain (`core`), boundary contracts (`ports` and `api-con
 
 * [Assembly Topology & Compile-Time Isolation](#assembly-topology--compile-time-isolation)
 * [Assembly Configuration Examples (4 Variations)](#assembly-configuration-examples-4-variations)
+* [Entry Points & How Triggers Work (CI vs. Local)](#entry-points--how-triggers-work-ci-vs-local)
 * [Repository Structure](#repository-structure)
 </details>
 
@@ -49,7 +50,6 @@ It wires the hexagonal domain (`core`), boundary contracts (`ports` and `api-con
 
 To guarantee zero accidental coupling between pure-Java domain execution and cloud SDK wiring, `cloud-deploy` enforces **compile-time JPMS isolation** across backend assemblies while keeping the frontend assembly backend-agnostic:
 
-```text
                         ┌───────────────────────────────────────┐
                         │       festival-tap/user-stories       │
                         │  acceptance-back/  & acceptance-front/│
@@ -76,7 +76,6 @@ To guarantee zero accidental coupling between pure-Java domain execution and clo
                        │ (Angular 21 Bundle │
                        │  Target-Configured)│
                        └────────────────────┘
-```
 
 * **Zero Cross-Stack Contamination:** `deploy-jdk` compiles and runs with **zero** AWS SDK, Lambda, or cloud adapter artifacts on its JPMS module graph or classpath—proving full-stack system correctness in pure Java as if external cloud providers do not exist.
 * **Identical Behavioral Gate:** Both `deploy-jdk` and `deploy-aws` are black-box verified against the exact same pinned release of `festival-tap/user-stories` (`acceptance-back`) over HTTP/JSON.
@@ -95,9 +94,19 @@ Rather than creating separate compiled backend assemblies per UI pairing or clou
 
 ---
 
+## Entry Points & How Triggers Work (CI vs. Local)
+
+There are two distinct entry points in the JDK verification flow, and acceptance runs are always triggered from outside the Java classes:
+
+* **Acceptance Runner Entry Point (`scripts/run-jdk-acceptance.sh`):** Invoked directly from the shell or a CI job step—**not** called from Java classes or methods. It allocates an ephemeral local port, builds/packages `deploy-jdk`, starts the Java server in the background, polls `/health` until ready, exports `BASE_URL` to `${USER_STORIES_DIR}/acceptance-back`, and tears down the background process on exit via shell `trap` in `scripts/lib/common.sh`.
+* **Java Server Entry Point (`JdkBackendMain.main`):** The `Main-Class` inside `com.festivaltap.deploy.jdk`. It is launched as a child process by `scripts/run-jdk-acceptance.sh` during acceptance runs, or started directly via `java` / IDE when you only want the local HTTP server running manually.
+* **Triggered in CI:** Workflow jobs (such as `.github/workflows/ci.yml`) stage `festival-tap/user-stories`, export `USER_STORIES_DIR` and required environment variables, and run `./scripts/run-jdk-acceptance.sh` as a self-contained verification gate.
+* **Triggered Locally:** Developers run `./scripts/run-jdk-acceptance.sh` directly in a terminal with `USER_STORIES_DIR` set to run the exact same isolated build, readiness poll, black-box suite, and automatic cleanup.
+
+---
+
 ## Repository Structure
 
-```text
 festival-tap/cloud-deploy/
 ├── pom.xml                                  # Multi-module parent (deploy-jdk + deploy-aws)
 ├── deploy-jdk/
@@ -121,9 +130,8 @@ festival-tap/cloud-deploy/
 │   ├── run-aws-dryrun-acceptance.sh         # Starts emulator, provisions IaC, runs acceptance-back
 │   └── run-ui-acceptance.sh                 # Runs acceptance-front against deploy-ui + target backend
 └── .github/
-    └── workflows/
-        └── ci.yml                           # JDK proof -> AWS dry-run -> OIDC AWS & UI rollout
-```
+└── workflows/
+└── ci.yml                           # JDK proof -> AWS dry-run -> OIDC AWS & UI rollout
 
 ---
 
@@ -131,19 +139,19 @@ festival-tap/cloud-deploy/
 
 ### `deploy-jdk` — Pure-JDK Backend Assembly
 * **JPMS Module:** `com.festivaltap.deploy.jdk`
-* **Wired Components:** `Ingress.jdk()` (`jdk.httpserver` + Virtual Threads) + `core` + `ports` + `Persistence.jdk()` (`persistence-engines-core` in-memory) + `Adapters.jdk()` (system/deterministic clock, in-memory access guards).
-* **Purpose:** Sub-second, zero-Docker, zero-cloud proof of whole-system backend correctness. No AWS SDK classes exist anywhere on its module path or classpath.
+* **Wired Components:** `Ingress.jdk()` (`jdk.httpserver` + Virtual Threads) + `core` + `ports` + `Persistence.jdk()` (`persistence-engines-core` in-memory) + `Adapters.jdk()` (system/deterministic clock, in-memory access guards)
+* **Purpose:** Sub-second, zero-Docker, zero-cloud proof of whole-system backend correctness with no AWS SDK classes on its module path or classpath
 
 ### `deploy-aws` — AWS Serverless Backend Assembly
 * **JPMS Module:** `com.festivaltap.deploy.aws`
-* **Wired Components:** `Ingress.aws()` (API Gateway / Lambda / SQS / Step Functions handlers) + `core` + `ports` + `Persistence.aws()` (`persistence-engines-dynamodb` + AWS SDK) + `Adapters.aws()` (SSM Parameter Store auth, CloudWatch telemetry, S3 archiving).
-* **Purpose:** Cloud-native serverless assembly verified first inside a local AWS emulator dry-run (`Floci` / `LocalStack` / `DynamoDB Local`) and then promoted to the **AWS Always Free Tier**.
+* **Wired Components:** `Ingress.aws()` (API Gateway / Lambda / SQS / Step Functions handlers) + `core` + `ports` + `Persistence.aws()` (`persistence-engines-dynamodb` + AWS SDK) + `Adapters.aws()` (SSM Parameter Store auth, CloudWatch telemetry, S3 archiving)
+* **Purpose:** Cloud-native serverless assembly verified first inside a local AWS emulator dry-run (`Floci` / `LocalStack` / `DynamoDB Local`) and then promoted to the **AWS Always Free Tier**
 
 ### `deploy-ui` — Backend-Agnostic UI Assembly
-* **Placement & Module Scope:** Outside JPMS modules (no `module-info.java` or JVM module-path wiring), packaged and run as a standalone frontend hosting/E2E assembly directory (`deploy-ui/`) alongside the compiled Java assemblies (`deploy-jdk` and `deploy-aws`).
-* **Artifact Consumed:** Compiled Angular 21 static web bundle from `festival-tap/ui`.
-* **Configuration Parameters:** `BASE_URL` (target backend REST API), `UI_URL` (frontend origin), `FESTIVAL_PASS` (`X-Festival-Pass`), and hosting/runtime target (`local`, `aws-s3`, `gh-pages`).
-* **Purpose:** Serves and wires both `/public` (self-service bar with **0.15 L** auto-shutoff) and `/login` (admin tap & revenue dashboard) against any compliant `api-contract` backend (`deploy-jdk`, local emulator, or `deploy-aws`), and runs `user-stories/acceptance-front`[cite: 2, 3, 5].
+* **Placement & Module Scope:** Outside JPMS modules (no `module-info.java` or JVM module-path wiring), packaged and run as a standalone frontend hosting/E2E assembly directory (`deploy-ui/`) alongside the compiled Java assemblies (`deploy-jdk` and `deploy-aws`)
+* **Artifact Consumed:** Compiled Angular 21 static web bundle from `festival-tap/ui`
+* **Configuration Parameters:** `BASE_URL` (target backend REST API), `UI_URL` (frontend origin), `FESTIVAL_PASS` (`X-Festival-Pass`), and hosting/runtime target (`local`, `aws-s3`, `gh-pages`)
+* **Purpose:** Serves and wires both `/public` (self-service bar with **0.15 L** auto-shutoff) and `/login` (admin tap & revenue dashboard) against any compliant `api-contract` backend (`deploy-jdk`, local emulator, or `deploy-aws`), and runs `user-stories/acceptance-front`
 
 ---
 
@@ -171,14 +179,14 @@ festival-tap/cloud-deploy/
 
 ## Cloud Infrastructure, Access Control & Observability
 
-* **Serverless Stack (`infra/`):** Amazon API Gateway (5 req/s edge throttle), AWS Lambda (Java 24, ~150 ms cold start), Amazon DynamoDB (partitioned by `tapId`), Amazon SQS + DLQ, AWS Step Functions (auto-shutoff safety workflow), Amazon S3, and AWS SSM Parameter Store.
+* **Serverless Stack (`infra/`):** Amazon API Gateway (5 req/s edge throttle), AWS Lambda (Java 24, ~150 ms cold start), Amazon DynamoDB (partitioned by `tapId`), Amazon SQS + DLQ, AWS Step Functions (auto-shutoff safety workflow), Amazon S3, and AWS SSM Parameter Store
 * **Edge & Adapter Access Control:**
-  * `deploy-jdk` uses permissive/in-memory `Adapters.jdk()` credentials for friction-free local testing.
-  * `deploy-aws` validates `X-Festival-Pass` and admin Basic/session credentials against encrypted **AWS SSM Parameter Store** parameters cached in Lambda memory.
+  * `deploy-jdk` uses permissive/in-memory `Adapters.jdk()` credentials for friction-free local testing
+  * `deploy-aws` validates `X-Festival-Pass` and admin Basic/session credentials against encrypted **AWS SSM Parameter Store** parameters cached in Lambda memory
 * **Zero-Port HTTPS Observability:**
-  * **CloudWatch Dashboard (`CloudWatchDashboardUrl`):** Live pour rates, safety shutoffs, and Lambda latency.
-  * **AWS X-Ray Service Map:** End-to-end correlation (`X-Amzn-Trace-Id` / W3C `traceparent`) from API Gateway through Lambda, DynamoDB, SQS, and Step Functions.
-  * **Amazon SNS Alerts (`AlertsTopicArn`):** Push notifications on DLQ messages or CloudWatch alarm thresholds.
+  * **CloudWatch Dashboard (`CloudWatchDashboardUrl`):** Live pour rates, safety shutoffs, and Lambda latency
+  * **AWS X-Ray Service Map:** End-to-end correlation (`X-Amzn-Trace-Id` / W3C `traceparent`) from API Gateway through Lambda, DynamoDB, SQS, and Step Functions
+  * **Amazon SNS Alerts (`AlertsTopicArn`):** Push notifications on DLQ messages or CloudWatch alarm thresholds
 
 ---
 
@@ -187,7 +195,7 @@ festival-tap/cloud-deploy/
 * **Java 24** (with JPMS support) and **Maven 3.9+**
 * **Docker** (for `deploy-aws` local emulator dry-runs) and **AWS CLI v2** (for cloud rollout)
 * **`curl`**, **`jq`**, **`bc`**, and **Node.js 22+ / Playwright** (for `acceptance-back` and `acceptance-front`)
-* **GitHub Packages Read Access:** Configure `GITHUB_TOKEN` (with `read:packages`) in `~/.m2/settings.xml` or environment variables to resolve `com.festivaltap:*` and `com.sugarcoatlabs:*` artifacts.
+* **GitHub Packages Read Access:** Configure `GITHUB_TOKEN` (with `read:packages`) in `~/.m2/settings.xml` or environment variables to resolve `com.festivaltap:*` and `com.sugarcoatlabs:*` artifacts
 
 ---
 
@@ -195,7 +203,6 @@ festival-tap/cloud-deploy/
 
 Build only the pure-JDK assembly and run the black-box backend acceptance suite against it:
 
-```bash
 # 1. Build deploy-jdk in complete isolation
 mvn -pl deploy-jdk package
 
@@ -204,15 +211,12 @@ USER_STORIES_DIR="../user-stories" \
 ADMIN_USER="admin" \
 ADMIN_PASS="admax" \
 ./scripts/run-jdk-acceptance.sh
-```
 
 To keep `deploy-jdk` running interactively on `http://localhost:8080`:
 
-```bash
 PORT=8080 ADMIN_USER=admin ADMIN_PASS=admax \
 java --module-path deploy-jdk/target/modules \
-     --module com.festivaltap.deploy.jdk/com.festivaltap.deploy.jdk.JdkBackendMain
-```
+--module com.festivaltap.deploy.jdk/com.festivaltap.deploy.jdk.JdkBackendMain
 
 ---
 
@@ -220,7 +224,6 @@ java --module-path deploy-jdk/target/modules \
 
 ### 1. Local AWS Emulator Dry-Run (`$0/mo`)
 
-```bash
 # Build deploy-aws and run acceptance-back against the local emulator stack
 mvn -pl deploy-aws package
 
@@ -228,21 +231,18 @@ USER_STORIES_DIR="../user-stories" \
 ADMIN_USER="admin" \
 ADMIN_PASS="admax" \
 ./scripts/run-aws-dryrun-acceptance.sh
-```
 
 ### 2. Live AWS Sandbox Rollout
 
-```bash
 # Deploy IaC stack and Lambda artifacts to AWS Always Free Tier
 ./scripts/deploy-aws.sh --stack-name festival-tap-sandbox --region eu-west-1
 
 # Verify the live endpoint with the exact same acceptance-back suite
-BASE_URL="https://<api-id>[.execute-api.eu-west-1.amazonaws.com/api/v1](https://.execute-api.eu-west-1.amazonaws.com/api/v1)" \
+BASE_URL="https://<api-id>.execute-api.eu-west-1.amazonaws.com/api/v1" \
 ADMIN_USER="admin" \
 ADMIN_PASS="<ssm-admin-pass>" \
 FESTIVAL_PASS="<ssm-festival-pass>" \
 ../user-stories/acceptance-back/run-all.sh
-```
 
 ---
 
@@ -250,7 +250,6 @@ FESTIVAL_PASS="<ssm-festival-pass>" \
 
 Point `deploy-ui` at whichever backend assembly (`deploy-jdk`, local emulator, or `deploy-aws`) you want to drive:
 
-```bash
 # Wire UI locally against deploy-jdk (or swap BASE_URL to deploy-aws)
 BASE_URL="http://localhost:8080/api/v1" \
 UI_PORT=4200 \
@@ -261,4 +260,3 @@ UI_URL="http://localhost:4200" \
 BASE_URL="http://localhost:8080/api/v1" \
 USER_STORIES_DIR="../user-stories" \
 ./scripts/run-ui-acceptance.sh
-```[cite: 2, 3, 4, 5, 6]

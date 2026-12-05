@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.festivaltap</groupId>
+  <artifactId>deploy-jdk</artifactId>
+  <version>1.0.0</version>
+  <packaging>jar</packaging>
+
+  <name>Festival Tap — Pure-JDK Deployment Assembly</name>
+  <description>
+    Standalone pure-JDK runtime assembly (JPMS module com.festivaltap.deploy.jdk)
+    for festival-tap/cloud-deploy. Provides a lightweight local HTTP/health
+    entry point without AWS SDK or cloud-specific runtime dependencies.
+
+    Why user-stories is NOT in &lt;dependencies&gt;:
+    1. Black-box boundary: user-stories is an external acceptance harness suite
+    (acceptance-back / acceptance-front) that exercises the running server
+    over HTTP/JSON using BASE_URL—not a compile-time Java library.
+    2. Decoupled build &amp; execution lifecycle: scripts/run-jdk-acceptance.sh
+    builds and starts this assembly first, waits for readiness, and then
+    invokes ${USER_STORIES_DIR}/acceptance-back externally.
+    3. Pure-JDK isolation: keeping acceptance test runners out of the JPMS
+    module graph and Maven classpath preserves clean separation between
+    the system under test (SUT) and external verification suites.
+  </description>
+
+  <properties>
+    <maven.compiler.release>24</maven.compiler.release>
+    <maven.compiler.source>24</maven.compiler.source>
+    <maven.compiler.target>24</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <festivaltap.components.version>1.0.0</festivaltap.components.version>
+    <junit.jupiter.version>5.12.0</junit.jupiter.version>
+    <maven.surefire.version>3.5.2</maven.surefire.version>
+    <maven.jar.version>3.4.2</maven.jar.version>
+  </properties>
+
+  <!--
+    Intentionally no <dependencies> entry for user-stories:
+    acceptance tests run out-of-process against the live HTTP endpoint
+    (BASE_URL) orchestrated by scripts/run-jdk-acceptance.sh.
+  -->
+  <dependencies>
+    <!-- Production-scope Festival Tap component modules -->
+    <dependency>
+      <groupId>com.festivaltap</groupId>
+      <artifactId>ports</artifactId>
+      <version>${festivaltap.components.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.festivaltap</groupId>
+      <artifactId>core</artifactId>
+      <version>${festivaltap.components.version}</version>
+    </dependency>
+
+    <dependency>
+      <groupId>com.festivaltap</groupId>
+      <artifactId>persistence-jdk</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+    <dependency>
+      <groupId>com.festivaltap</groupId>
+      <artifactId>persistence-aws</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+    <dependency>
+      <groupId>com.festivaltap</groupId>
+      <artifactId>ingress-jdk</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+    <dependency>
+      <groupId>com.festivaltap</groupId>
+      <artifactId>ingress-aws</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+
+    <!-- Test-scope JUnit 5 framework dependencies -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-api</artifactId>
+      <version>${junit.jupiter.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-engine</artifactId>
+      <version>${junit.jupiter.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-params</artifactId>
+      <version>${junit.jupiter.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <sourceDirectory>src/main/java</sourceDirectory>
+    <testSourceDirectory>src/test/java</testSourceDirectory>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${maven.surefire.version}</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>${maven.jar.version}</version>
+        <configuration>
+          <archive>
+            <manifest>
+              <mainClass>com.festivaltap.deploy.jdk.JdkBackendMain</mainClass>
+            </manifest>
+          </archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
