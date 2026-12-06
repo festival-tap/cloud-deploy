@@ -27,6 +27,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import com.festivaltap.deploy.jdk.app.factory.assembley.PureJdkAppFactory;
+import com.festivaltap.deploy.jdk.app.factory.httpserver.JdkHttpServerLifecycle;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -36,16 +39,16 @@ import org.junit.jupiter.api.Test;
  * <h2>Assembly Composition &amp; Adapter Verification</h2>
  * <p>{@link PureJdkAppFactory} acts as the final composition provider for the pure-JDK deployment
  * target, wiring pure-JDK persistence adapters, core domain use cases, and pure-JDK HTTP ingress
- * into a {@link JdkHttpAssembly} without AWS or cloud SDK dependencies. To verify that
+ * into a {@link JdkHttpServerLifecycle} without AWS or cloud SDK dependencies. To verify that
  * {@link PureJdkAppFactory#assemble()} actually wires pure-JDK adapters rather than stubs or
  * cloud-backed implementations, verification is organized into three categories:</p>
  *
  * <ul>
  *   <li><strong>Explicit Adapter / Module Assertions:</strong> Inspects module/class/field/method
- *       metadata on the assembled {@link JdkHttpAssembly} and active JPMS module layer to confirm
+ *       metadata on the assembled {@link JdkHttpServerLifecycle} and active JPMS module layer to confirm
  *       pure-JDK modules/types are present and no AWS or cloud adapter types are wired.</li>
  *   <li><strong>Behavioral Proof Through the Wired Assembly:</strong> Starts the assembled
- *       {@link JdkHttpAssembly} on an ephemeral port and drives real HTTP traffic via
+ *       {@link JdkHttpServerLifecycle} on an ephemeral port and drives real HTTP traffic via
  *       {@link HttpURLConnection} (from {@code java.base}, keeping {@code module-info.java} free of
  *       test-only {@code java.net.http} requirements) through its pure-JDK ingress and persistence
  *       pipeline to prove end-to-end wiring and state isolation.</li>
@@ -115,7 +118,7 @@ class PureJdkAppFactoryTest {
         }
 
         int port = findFreePort();
-        try (JdkHttpAssembly assembly = new PureJdkAppFactory(JdkConfig.forPort(port)).assemble()) {
+        try (JdkHttpServerLifecycle assembly = new PureJdkAppFactory(JdkConfig.forPort(port)).assemble()) {
             assertNotNull(assembly);
             String assemblyClassName = assembly.getClass().getName();
             assertFalse(
@@ -128,7 +131,7 @@ class PureJdkAppFactoryTest {
     @Test
     void exposesPureJdkAdapterTypesOrModulesOnAssembly() {
         int port = findFreePort();
-        try (JdkHttpAssembly assembly = new PureJdkAppFactory(JdkConfig.forPort(port)).assemble()) {
+        try (JdkHttpServerLifecycle assembly = new PureJdkAppFactory(JdkConfig.forPort(port)).assemble()) {
             List<String> inspectedDescriptors = collectAssemblyObjectGraphStrings(assembly);
             assertFalse(inspectedDescriptors.isEmpty());
 
@@ -190,7 +193,7 @@ class PureJdkAppFactoryTest {
     void servesRequestsThroughWiredPureJdkAssembly() throws Exception {
         int port = findFreePort();
         JdkConfig config = JdkConfig.forPort(port);
-        try (JdkHttpAssembly assembly = new PureJdkAppFactory(config).assemble()) {
+        try (JdkHttpServerLifecycle assembly = new PureJdkAppFactory(config).assemble()) {
             startAssemblyIfSupported(assembly);
 
             HttpResponse response = sendRequest(
@@ -214,8 +217,8 @@ class PureJdkAppFactoryTest {
         String basicAuthA = basicAuthHeader(configA);
         String basicAuthB = basicAuthHeader(configB);
 
-        try (JdkHttpAssembly assemblyA = new PureJdkAppFactory(configA).assemble();
-             JdkHttpAssembly assemblyB = new PureJdkAppFactory(configB).assemble()) {
+        try (JdkHttpServerLifecycle assemblyA = new PureJdkAppFactory(configA).assemble();
+             JdkHttpServerLifecycle assemblyB = new PureJdkAppFactory(configB).assemble()) {
             startAssemblyIfSupported(assemblyA);
             startAssemblyIfSupported(assemblyB);
 
@@ -258,7 +261,7 @@ class PureJdkAppFactoryTest {
         JdkConfig config = JdkConfig.forPort(port);
         PureJdkAppFactory factory = new PureJdkAppFactory(config);
 
-        JdkHttpAssembly assembly = factory.assemble();
+        JdkHttpServerLifecycle assembly = factory.assemble();
 
         assertNotNull(assembly);
         assertEquals(port, assembly.port());
@@ -281,7 +284,7 @@ class PureJdkAppFactoryTest {
         int port = findFreePort();
         JdkConfig config = JdkConfig.forPort(port);
         PureJdkAppFactory factory = new PureJdkAppFactory(config);
-        JdkHttpAssembly assembly = factory.assemble();
+        JdkHttpServerLifecycle assembly = factory.assemble();
 
         assertDoesNotThrow(() -> {
             assembly.close();
@@ -299,7 +302,7 @@ class PureJdkAppFactoryTest {
         JdkConfig config = JdkConfig.forPort(port);
         String basicAuth = basicAuthHeader(config);
 
-        try (JdkHttpAssembly assembly = new PureJdkAppFactory(config).assemble()) {
+        try (JdkHttpServerLifecycle assembly = new PureJdkAppFactory(config).assemble()) {
             startAssemblyIfSupported(assembly);
             String baseUrl = "http://localhost:" + assembly.port();
 
@@ -345,7 +348,7 @@ class PureJdkAppFactoryTest {
         JdkConfig config = JdkConfig.forPort(port);
         String basicAuth = basicAuthHeader(config);
 
-        try (JdkHttpAssembly assembly = new PureJdkAppFactory(config).assemble()) {
+        try (JdkHttpServerLifecycle assembly = new PureJdkAppFactory(config).assemble()) {
             startAssemblyIfSupported(assembly);
             String baseUrl = "http://localhost:" + assembly.port();
 
@@ -404,7 +407,7 @@ class PureJdkAppFactoryTest {
         }
     }
 
-    private static void startAssemblyIfSupported(JdkHttpAssembly assembly) throws Exception {
+    private static void startAssemblyIfSupported(JdkHttpServerLifecycle assembly) throws Exception {
         Optional<Method> startMethod = Arrays.stream(assembly.getClass().getMethods())
                 .filter(method -> method.getName().equals("start") && method.getParameterCount() == 0)
                 .findFirst();

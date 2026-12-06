@@ -1,27 +1,25 @@
 /**
- * Pure-JDK runtime deployment module for the Festival Tap backend assembly.
+ * Pure-JDK deployment module for the Festival Tap backend assembly.
  *
- * <p>This JPMS module defines the standalone local/JDK execution assembly for
- * {@code festival-tap/cloud-deploy}, hosting the HTTP entry point and health
- * endpoint without pulling in AWS SDK or cloud-specific runtime dependencies.
+ * <p>Wires pure-JDK persistence adapters, core domain use cases, and the
+ * pure-JDK HTTP ingress pipeline without pulling in AWS or cloud SDK
+ * dependencies.</p>
  *
- * <h2>Architectural Boundaries</h2>
+ * <h2>Module Boundaries</h2>
  * <ul>
- *   <li><strong>JPMS Isolation:</strong> Enforces explicit module boundaries so
- *       JDK-only runtime wiring stays separated from AWS/cloud deployment
- *       assemblies and shell automation scripts.</li>
- *   <li><strong>Acceptance Harness Integration:</strong> Built and launched by
- *       {@code scripts/run-jdk-acceptance.sh} against an ephemeral local port
- *       before executing backend acceptance tests.</li>
+ *   <li><strong>Cloud-Free Isolation:</strong> Keeps pure-JDK composition and
+ *       server runtime lifecycle separate from AWS deployment assemblies.</li>
+ *   <li><strong>Encapsulated Persistence:</strong> Delegates persistence wiring
+ *       through {@code com.festivaltap.persistence.jdk} rather than reaching
+ *       directly into lower-level persistence engines.</li>
  * </ul>
  *
- * @since 0.1.0
+ * @since 1.0.0
  */
 module com.festivaltap.deploy.jdk {
 
         /**
-         * Standard JDK built-in HTTP server API used to expose the local backend
-         * and health endpoint without external web framework dependencies.
+         * Standard JDK HTTP server module for lightweight entrypoints.
          */
         requires jdk.httpserver;
 
@@ -36,7 +34,7 @@ module com.festivaltap.deploy.jdk {
         requires com.festival.tap.core.domain;
 
         /**
-         * Pure-JDK persistence implementations.
+         * Pure-JDK persistence module encapsulating underlying storage engines.
          */
         requires com.festivaltap.persistence.jdk;
 
@@ -46,13 +44,32 @@ module com.festivaltap.deploy.jdk {
         requires com.festivaltap.contract;
 
         /**
-         * Pure-JDK HTTP ingress adapters and request dispatchers.
+         * Pure-JDK HTTP ingress adapters and server runtime components.
          */
         requires com.festivaltap.ingress.jdk;
 
         /**
-         * Exposes the JDK starter package containing {@code JdkAppStarter} to the
-         * JVM module launcher and runtime harness.
+         * Standalone pure-JDK backend entry point.
+         */
+        exports com.festivaltap.deploy.jdk;
+
+        /**
+         * Application entrypoints and starter utilities.
          */
         exports com.festivaltap.deploy.jdk.app;
+
+        /**
+         * Runtime and assembly configuration types.
+         */
+        exports com.festivaltap.deploy.jdk.app.config;
+
+        /**
+         * Application assembly contracts and pure-JDK factory wiring.
+         */
+        exports com.festivaltap.deploy.jdk.app.factory.assembley;
+
+        /**
+         * HTTP server lifecycle contracts and implementations.
+         */
+        exports com.festivaltap.deploy.jdk.app.factory.httpserver;
 }

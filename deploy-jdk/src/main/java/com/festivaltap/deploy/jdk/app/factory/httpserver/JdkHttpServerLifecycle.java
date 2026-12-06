@@ -1,4 +1,6 @@
-package com.festivaltap.deploy.jdk.app.factory;
+package com.festivaltap.deploy.jdk.app.factory.httpserver;
+
+import com.festivaltap.deploy.jdk.app.factory.assembley.AppAssembly;
 
 /**
  * Lifecycle contract for a pure-JDK HTTP server {@link AppAssembly} (such as
@@ -31,7 +33,7 @@ package com.festivaltap.deploy.jdk.app.factory;
  *
  * @since 1.0.0
  */
-public interface JdkHttpAssembly extends AppAssembly, AutoCloseable {
+public interface JdkHttpServerLifecycle extends AppAssembly, AutoCloseable {
 
     /**
      * Binds the HTTP server socket and starts accepting incoming requests.

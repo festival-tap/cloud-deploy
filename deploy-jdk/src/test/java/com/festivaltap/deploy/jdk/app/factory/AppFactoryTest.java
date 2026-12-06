@@ -2,6 +2,8 @@ package com.festivaltap.deploy.jdk.app.factory;
 
 import com.festivaltap.deploy.jdk.app.config.AssemblyConfig;
 import com.festivaltap.deploy.jdk.app.config.JdkConfig;
+import com.festivaltap.deploy.jdk.app.factory.assembley.AppFactory;
+import com.festivaltap.deploy.jdk.app.factory.httpserver.JdkHttpServerLifecycle;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -20,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Behavioral verification suite for {@link AppFactory}, {@link JdkHttpAssembly},
+ * Behavioral verification suite for {@link AppFactory}, {@link JdkHttpServerLifecycle},
  * and {@link JdkConfig} in the pure-JDK deployment assembly.
  *
  * <h2>Why This Test Exists</h2>
@@ -57,7 +59,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       confirms override assembly uses supplied values while leaving the factory's
  *       default config unchanged.</li>
  *   <li>{@link #closingMarksAssemblyUnhealthyIdempotently()} — ensures repeated
- *       {@link JdkHttpAssembly#close()} calls mark the assembly unhealthy and emit
+ *       {@link JdkHttpServerLifecycle#close()} calls mark the assembly unhealthy and emit
  *       a single close event.</li>
  * </ul>
  *
@@ -109,7 +111,7 @@ class AppFactoryTest {
         JdkConfig defaultConfig = new JdkConfig(8080, "admin", "admax", FIXED_CLOCK);
         var factory = new RecordingJdkFactory(defaultConfig);
 
-        try (JdkHttpAssembly assembly = factory.assemble()) {
+        try (JdkHttpServerLifecycle assembly = factory.assemble()) {
             assertNotNull(assembly);
             assertEquals(8080, assembly.port());
             assertFalse(assembly.isHealthy());
@@ -136,7 +138,7 @@ class AppFactoryTest {
         JdkConfig overrideConfig = new JdkConfig(9090, "ops", "secret", FIXED_CLOCK);
         var factory = new RecordingJdkFactory(defaultConfig);
 
-        try (JdkHttpAssembly assembly = factory.assemble(overrideConfig)) {
+        try (JdkHttpServerLifecycle assembly = factory.assemble(overrideConfig)) {
             assertEquals(9090, assembly.port());
             assembly.start();
             assertTrue(assembly.isHealthy());
@@ -160,7 +162,7 @@ class AppFactoryTest {
     void closingMarksAssemblyUnhealthyIdempotently() {
         var factory = new RecordingJdkFactory(JdkConfig.forPort(8082));
 
-        JdkHttpAssembly assembly = factory.assemble();
+        JdkHttpServerLifecycle assembly = factory.assemble();
         assembly.start();
         assertTrue(assembly.isHealthy());
 
@@ -186,7 +188,7 @@ class AppFactoryTest {
     ) implements AppFactory.IngressComponents {
     }
 
-    private static final class RecordingJdkFactory implements AppFactory<JdkConfig, JdkHttpAssembly> {
+    private static final class RecordingJdkFactory implements AppFactory<JdkConfig, JdkHttpServerLifecycle> {
         private final JdkConfig defaultConfig;
         private final List<String> events = new ArrayList<>();
 
@@ -220,7 +222,7 @@ class AppFactoryTest {
         }
 
         @Override
-        public JdkHttpAssembly assemble(JdkConfig overrideConfig) {
+        public JdkHttpServerLifecycle assemble(JdkConfig overrideConfig) {
             AppFactory.requireNonNullConfig(overrideConfig, "overrideConfig");
             PersistenceComponents persistence = createPersistence(overrideConfig);
             CoreComponents core = createCore(overrideConfig, persistence);
@@ -237,7 +239,7 @@ class AppFactoryTest {
         }
     }
 
-    private static final class FakeJdkHttpAssembly implements JdkHttpAssembly {
+    private static final class FakeJdkHttpAssembly implements JdkHttpServerLifecycle {
         private final int port;
         private final AppFactory.IngressComponents ingress;
         private final List<String> events;

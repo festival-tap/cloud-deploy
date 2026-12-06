@@ -1,17 +1,19 @@
-package com.festivaltap.deploy.jdk.app.factory;
+package com.festivaltap.deploy.jdk.app.factory.httpserver;
 
 import com.festival.tap.ingress.TapHttpServer;
 import com.festivaltap.deploy.jdk.app.config.JdkConfig;
+import com.festivaltap.deploy.jdk.app.factory.assembley.AppFactory;
+import com.festivaltap.deploy.jdk.app.factory.assembley.PureJdkAppFactory;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Pure-JDK {@link JdkHttpAssembly} implementation backed by {@link TapHttpServer}.
+ * Pure-JDK {@link JdkHttpServerLifecycle} implementation backed by {@link TapHttpServer}.
  *
  * @since 1.0.0
  */
-public final class DefaultJdkHttpAssembly implements JdkHttpAssembly {
+public final class DefaultJdkHttpServerLifecycle implements JdkHttpServerLifecycle {
 
     private final int port;
     private final PureJdkAppFactory.JdkIngressComponents ingress;
@@ -25,7 +27,7 @@ public final class DefaultJdkHttpAssembly implements JdkHttpAssembly {
      * @param config pure-JDK assembly configuration
      * @param ingress wired ingress components for this assembly
      */
-    public DefaultJdkHttpAssembly(JdkConfig config, AppFactory.IngressComponents ingress) {
+    public DefaultJdkHttpServerLifecycle(JdkConfig config, AppFactory.IngressComponents ingress) {
         JdkConfig nonNullConfig = AppFactory.requireNonNullConfig(config, "config");
         Objects.requireNonNull(ingress, "ingress must not be null");
         if (!(ingress instanceof PureJdkAppFactory.JdkIngressComponents jdkIngress)) {

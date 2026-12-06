@@ -1,4 +1,4 @@
-package com.festivaltap.deploy.jdk.app.factory;
+package com.festivaltap.deploy.jdk.app.factory.assembley;
 
 import com.festivaltap.deploy.jdk.app.config.AssemblyConfig;
 

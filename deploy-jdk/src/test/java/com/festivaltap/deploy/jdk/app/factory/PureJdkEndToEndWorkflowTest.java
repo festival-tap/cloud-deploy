@@ -23,6 +23,9 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import com.festivaltap.deploy.jdk.app.factory.assembley.PureJdkAppFactory;
+import com.festivaltap.deploy.jdk.app.factory.httpserver.JdkHttpServerLifecycle;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -130,7 +133,7 @@ class PureJdkEndToEndWorkflowTest {
         JdkConfig config = JdkConfig.forPort(port);
         String basicAuth = basicAuthHeader(config);
 
-        try (JdkHttpAssembly assembly = new PureJdkAppFactory(config).assemble()) {
+        try (JdkHttpServerLifecycle assembly = new PureJdkAppFactory(config).assemble()) {
             startAssemblyIfSupported(assembly);
             String baseUrl = "http://localhost:" + assembly.port();
 
@@ -215,7 +218,7 @@ class PureJdkEndToEndWorkflowTest {
         int port = findFreePort();
         JdkConfig config = JdkConfig.forPort(port);
 
-        try (JdkHttpAssembly assembly = new PureJdkAppFactory(config).assemble()) {
+        try (JdkHttpServerLifecycle assembly = new PureJdkAppFactory(config).assemble()) {
             startAssemblyIfSupported(assembly);
 
             HttpResponse response = sendRequest(
@@ -242,7 +245,7 @@ class PureJdkEndToEndWorkflowTest {
         }
     }
 
-    private static void startAssemblyIfSupported(JdkHttpAssembly assembly) throws Exception {
+    private static void startAssemblyIfSupported(JdkHttpServerLifecycle assembly) throws Exception {
         Optional<Method> startMethod = Arrays.stream(assembly.getClass().getMethods())
                 .filter(method -> method.getName().equals("start") && method.getParameterCount() == 0)
                 .findFirst();

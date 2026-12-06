@@ -1,10 +1,8 @@
-package com.festivaltap.deploy.jdk.app.factory;
+package com.festivaltap.deploy.jdk.app.factory.assembley;
 
 import com.festival.tap.core.domain.service.TapEventIngressService;
 import com.festival.tap.core.domain.service.TapService;
 import com.festival.tap.core.domain.service.TapUsageReportService;
-import com.festival.tap.core.ports.dto.TapDto;
-import com.festival.tap.core.ports.dto.TapEventDto;
 import com.festival.tap.core.ports.in.TapCreationUseCase;
 import com.festival.tap.core.ports.in.TapEventIngressUseCase;
 import com.festival.tap.core.ports.in.TapListUseCase;
@@ -18,16 +16,14 @@ import com.festival.tap.ingress.Ingress;
 import com.festival.tap.ingress.Jdk;
 import com.festival.tap.ingress.TapHttpServer;
 import com.festivaltap.deploy.jdk.app.config.JdkConfig;
-import com.festivaltap.persistence.Persistence;
-import com.festivaltap.persistence.PersistenceEngine;
-import com.sugarcoatlabs.persistence.event.EventStreamEngine;
-import com.sugarcoatlabs.persistence.state.StateStoreEngine;
+import com.festivaltap.deploy.jdk.app.factory.httpserver.DefaultJdkHttpServerLifecycle;
+import com.festivaltap.deploy.jdk.app.factory.httpserver.JdkHttpServerLifecycle;
+import com.festivaltap.persistence.api.TapPersistence;
 
 import java.util.Objects;
-import java.util.UUID;
 
 /**
- * Pure-JDK {@link AppFactory} implementation that assembles {@link JdkHttpAssembly}
+ * Pure-JDK {@link AppFactory} implementation that assembles {@link JdkHttpServerLifecycle}
  * instances without AWS SDK dependencies.
  *
  * <p>Components are constructed in strict inward dependency order from a
@@ -41,7 +37,7 @@ import java.util.UUID;
  *
  * @since 1.0.0
  */
-public final class PureJdkAppFactory implements AppFactory<JdkConfig, JdkHttpAssembly> {
+public final class PureJdkAppFactory implements AppFactory<JdkConfig, JdkHttpServerLifecycle> {
 
     private final JdkConfig defaultConfig;
 
@@ -63,28 +59,12 @@ public final class PureJdkAppFactory implements AppFactory<JdkConfig, JdkHttpAss
     public PersistenceComponents createPersistence(JdkConfig config) {
         AppFactory.requireNonNullConfig(config, "config");
 
-        var pipeline = com.sugarcoatlabs.persistence.Jdk.inMemory();
-        StateStoreEngine<String, TapDto> stateStore = pipeline.stateStore();
-        EventStreamEngine<String, UUID, TapEventDto> eventStream = pipeline.eventStream();
-
-        PersistenceEngine engine = new PersistenceEngine() {
-            @Override
-            public StateStoreEngine<String, TapDto> tapStateStore() {
-                return stateStore;
-            }
-
-            @Override
-            public EventStreamEngine<String, UUID, TapEventDto> tapEventStream() {
-                return eventStream;
-            }
-        };
-
-        Persistence.Adapters adapters = Persistence.using(engine);
+        TapPersistence persistence = TapPersistence.inMemory();
         return new JdkPersistenceComponents(
-                engine,
-                adapters.tapRegistry(),
-                adapters.tapEventFetching(),
-                adapters.tapEventPublishing()
+                persistence,
+                persistence,
+                persistence,
+                persistence
         );
     }
 
@@ -137,25 +117,25 @@ public final class PureJdkAppFactory implements AppFactory<JdkConfig, JdkHttpAss
     }
 
     @Override
-    public JdkHttpAssembly assemble(JdkConfig overrideConfig) {
+    public JdkHttpServerLifecycle assemble(JdkConfig overrideConfig) {
         AppFactory.requireNonNullConfig(overrideConfig, "overrideConfig");
         PersistenceComponents persistence = createPersistence(overrideConfig);
         CoreComponents core = createCore(overrideConfig, persistence);
         IngressComponents ingress = createIngress(overrideConfig, core);
-        return new DefaultJdkHttpAssembly(overrideConfig, (JdkIngressComponents) ingress);
+        return new DefaultJdkHttpServerLifecycle(overrideConfig, (JdkIngressComponents) ingress);
     }
 
     /**
      * Holder for pure-JDK persistence components created by {@link #createPersistence(JdkConfig)}.
      */
     public record JdkPersistenceComponents(
-            PersistenceEngine engine,
+            TapPersistence persistence,
             TapRegistryPort tapRegistry,
             TapEventFetchingPort tapEventFetching,
             TapEventPublishingPort tapEventPublishing
     ) implements PersistenceComponents {
         public JdkPersistenceComponents {
-            Objects.requireNonNull(engine, "engine must not be null");
+            Objects.requireNonNull(persistence, "persistence must not be null");
             Objects.requireNonNull(tapRegistry, "tapRegistry must not be null");
             Objects.requireNonNull(tapEventFetching, "tapEventFetching must not be null");
             Objects.requireNonNull(tapEventPublishing, "tapEventPublishing must not be null");

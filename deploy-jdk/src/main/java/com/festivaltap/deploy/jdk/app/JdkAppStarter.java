@@ -2,9 +2,9 @@ package com.festivaltap.deploy.jdk.app;
 
 import com.festivaltap.deploy.jdk.app.config.AssemblyConfig;
 import com.festivaltap.deploy.jdk.app.config.JdkConfig;
-import com.festivaltap.deploy.jdk.app.factory.AppFactory;
-import com.festivaltap.deploy.jdk.app.factory.JdkHttpAssembly;
-import com.festivaltap.deploy.jdk.app.factory.PureJdkAppFactory;
+import com.festivaltap.deploy.jdk.app.factory.assembley.AppFactory;
+import com.festivaltap.deploy.jdk.app.factory.httpserver.JdkHttpServerLifecycle;
+import com.festivaltap.deploy.jdk.app.factory.assembley.PureJdkAppFactory;
 
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
@@ -15,7 +15,7 @@ import java.util.concurrent.CountDownLatch;
  *
  * <h2>Why This Exists</h2>
  * <p>During local development and interactive smoke testing, wiring a
- * {@link PureJdkAppFactory} and starting a {@link JdkHttpAssembly} inside a
+ * {@link PureJdkAppFactory} and starting a {@link JdkHttpServerLifecycle} inside a
  * short-lived unit test exits as soon as the test finishes. {@code JdkAppStarter}
  * provides a long-lived process lifecycle with a JVM shutdown hook so you can
  * launch the server from a terminal or IDE and exercise endpoints with
@@ -47,7 +47,7 @@ import java.util.concurrent.CountDownLatch;
  *       environment variables, constructs a {@link PureJdkAppFactory}, and
  *       delegates to {@link #startAndAwait(AppFactory, JdkConfig)}.</li>
  *   <li>{@link #startAndAwait(AppFactory, JdkConfig)} — assembles and starts a
- *       {@link JdkHttpAssembly}, registers a shutdown hook to close it cleanly on
+ *       {@link JdkHttpServerLifecycle}, registers a shutdown hook to close it cleanly on
  *       JVM termination, and blocks the current thread until shutdown completes.</li>
  * </ul>
  *
@@ -66,20 +66,20 @@ public final class JdkAppStarter {
      */
     public static void main(String[] args) throws Exception {
         JdkConfig config = resolveConfig(args);
-        AppFactory<JdkConfig, JdkHttpAssembly> factory = new PureJdkAppFactory(config);
+        AppFactory<JdkConfig, JdkHttpServerLifecycle> factory = new PureJdkAppFactory(config);
         startAndAwait(factory, config);
     }
 
     /**
-     * Assembles and starts a {@link JdkHttpAssembly} using the given factory and
+     * Assembles and starts a {@link JdkHttpServerLifecycle} using the given factory and
      * configuration, registering a shutdown hook and blocking until closed.
      *
-     * @param factory factory used to assemble the {@link JdkHttpAssembly}
+     * @param factory factory used to assemble the {@link JdkHttpServerLifecycle}
      * @param config runtime configuration passed to {@link AppFactory#assemble(AssemblyConfig)}
      * @throws InterruptedException if waiting for shutdown is interrupted
      */
     public static void startAndAwait(
-            AppFactory<JdkConfig, JdkHttpAssembly> factory,
+            AppFactory<JdkConfig, JdkHttpServerLifecycle> factory,
             JdkConfig config
     ) throws InterruptedException {
         Objects.requireNonNull(factory, "factory must not be null");
@@ -87,7 +87,7 @@ public final class JdkAppStarter {
 
         CountDownLatch shutdownLatch = new CountDownLatch(1);
 
-        try (JdkHttpAssembly assembly = factory.assemble(config)) {
+        try (JdkHttpServerLifecycle assembly = factory.assemble(config)) {
             Runtime.getRuntime().addShutdownHook(Thread.ofPlatform()
                     .name("jdk-app-shutdown")
                     .unstarted(() -> {
