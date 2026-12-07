@@ -1,4 +1,4 @@
-package com.festivaltap.deploy.jdk.app.factory.assembley;
+package com.festivaltap.deploy.jdk.api.factory;
 
 /**
  * Base contract representing a fully assembled Festival Tap application instance

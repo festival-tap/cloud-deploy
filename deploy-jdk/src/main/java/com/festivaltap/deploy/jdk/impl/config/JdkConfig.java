@@ -1,4 +1,6 @@
-package com.festivaltap.deploy.jdk.app.config;
+package com.festivaltap.deploy.jdk.impl.config;
+
+import com.festivaltap.deploy.jdk.api.config.AssemblyConfig;
 
 import java.time.Clock;
 import java.util.Objects;

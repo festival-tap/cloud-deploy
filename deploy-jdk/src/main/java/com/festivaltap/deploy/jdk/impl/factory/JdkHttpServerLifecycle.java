@@ -1,6 +1,6 @@
-package com.festivaltap.deploy.jdk.app.factory.httpserver;
+package com.festivaltap.deploy.jdk.impl.factory;
 
-import com.festivaltap.deploy.jdk.app.factory.assembley.AppAssembly;
+import com.festivaltap.deploy.jdk.api.factory.AppAssembly;
 
 /**
  * Lifecycle contract for a pure-JDK HTTP server {@link AppAssembly} (such as

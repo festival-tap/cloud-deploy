@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.festivaltap.deploy.jdk.app.config.JdkConfig;
+import com.festivaltap.deploy.jdk.impl.config.JdkConfig;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,8 +24,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import com.festivaltap.deploy.jdk.app.factory.assembley.PureJdkAppFactory;
-import com.festivaltap.deploy.jdk.app.factory.httpserver.JdkHttpServerLifecycle;
+import com.festivaltap.deploy.jdk.impl.factory.PureJdkAppFactory;
+import com.festivaltap.deploy.jdk.impl.factory.JdkHttpServerLifecycle;
 import org.junit.jupiter.api.Test;
 
 /**

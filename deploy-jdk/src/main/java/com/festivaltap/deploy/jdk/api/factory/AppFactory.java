@@ -1,6 +1,6 @@
-package com.festivaltap.deploy.jdk.app.factory.assembley;
+package com.festivaltap.deploy.jdk.api.factory;
 
-import com.festivaltap.deploy.jdk.app.config.AssemblyConfig;
+import com.festivaltap.deploy.jdk.api.config.AssemblyConfig;
 
 import java.util.Objects;
 

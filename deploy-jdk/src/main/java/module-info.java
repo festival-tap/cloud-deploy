@@ -1,75 +1,66 @@
 /**
- * Pure-JDK deployment module for the Festival Tap backend assembly.
+ * Pure-JDK deployment backbone and shared assembly contract module for Festival Tap.
  *
- * <p>Wires pure-JDK persistence adapters, core domain use cases, and the
- * pure-JDK HTTP ingress pipeline without pulling in AWS or cloud SDK
- * dependencies.</p>
+ * <p>Serves two architectural roles within {@code festival-tap/cloud-deploy}:</p>
+ * <ol>
+ *   <li><strong>Target-Agnostic Composition Backbone ({@code api.*}):</strong>
+ *       Defines and exports the core assembly contracts ({@code AssemblyConfig},
+ *       {@code AppAssembly}, {@code AppFactory}, {@code HealthCheckController},
+ *       and {@code HealthStatus}) reused by cloud-specific deployment modules such
+ *       as {@code com.festivaltap.deploy.aws}.</li>
+ *   <li><strong>Standalone Pure-JDK Runtime ({@code impl.*}):</strong>
+ *       Wires pure-JDK persistence, core domain services, and {@code jdk.httpserver}
+ *       ingress into a zero-cloud local executable without pulling in AWS SDKs
+ *       or external runtime frameworks.</li>
+ * </ol>
  *
- * <h2>Module Boundaries</h2>
+ * <h2>Required (Imports)</h2>
  * <ul>
- *   <li><strong>Cloud-Free Isolation:</strong> Keeps pure-JDK composition and
- *       server runtime lifecycle separate from AWS deployment assemblies.</li>
- *   <li><strong>Encapsulated Persistence:</strong> Delegates persistence wiring
- *       through {@code com.festivaltap.persistence.jdk} rather than reaching
- *       directly into lower-level persistence engines.</li>
+ *   <li>{@code jdk.httpserver}: Provides the standard JDK HTTP server for
+ *       lightweight standalone health and local server entry points without
+ *       external web containers.</li>
+ *   <li>{@code com.festivaltap.core.ports}: Supplies inbound use-case and
+ *       outbound adapter port contracts shared across domain services, persistence,
+ *       and ingress layers.</li>
+ *   <li>{@code com.festival.tap.core.domain}: Supplies core domain models,
+ *       business rules, and domain service implementations.</li>
+ *   <li>{@code com.festivaltap.persistence.jdk}: Supplies pure-JDK in-memory
+ *       persistence adapters while encapsulating lower-level storage engines.</li>
+ *   <li>{@code com.festivaltap.contract}: Supplies shared REST/JSON API contract
+ *       DTOs consumed by HTTP ingress adapters.</li>
+ *   <li>{@code com.festivaltap.ingress.jdk}: Supplies the pure-JDK HTTP ingress
+ *       pipeline and {@code TapHttpServer} adapter.</li>
+ * </ul>
+ *
+ * <h2>Exported (Public Surface vs. Encapsulation)</h2>
+ * <ul>
+ *   <li>{@code com.festivaltap.deploy.jdk.api.config}: Exported so downstream
+ *       deployment modules (such as {@code deploy-aws}) can implement shared
+ *       runtime configuration contracts ({@code AssemblyConfig}).</li>
+ *   <li>{@code com.festivaltap.deploy.jdk.api.factory}: Exported so downstream
+ *       deployment modules can reuse the standardized inward assembly lifecycle
+ *       ({@code AppFactory} and {@code AppAssembly}).</li>
+ *   <li>{@code com.festivaltap.deploy.jdk.api.health}: Exported so deployment
+ *       targets can share transport-agnostic health check contracts and status
+ *       models ({@code HealthCheckController}, {@code HealthStatus}).</li>
+ *   <li>{@code com.festivaltap.deploy.jdk.impl.app}: Exported so JVM launchers,
+ *       CLI scripts, and external test runners can invoke the standalone entry point
+ *       ({@code JdkAppStarter}), while internal wiring packages ({@code impl.config},
+ *       {@code impl.factory}) remain encapsulated.</li>
  * </ul>
  *
  * @since 1.0.0
  */
 module com.festivaltap.deploy.jdk {
-
-        /**
-         * Standard JDK HTTP server module for lightweight entrypoints.
-         */
         requires jdk.httpserver;
-
-        /**
-         * Port contracts defining inbound/outbound interfaces, DTOs, and exceptions.
-         */
         requires com.festivaltap.core.ports;
-
-        /**
-         * Core domain models, services, and domain exceptions.
-         */
         requires com.festival.tap.core.domain;
-
-        /**
-         * Pure-JDK persistence module encapsulating underlying storage engines.
-         */
         requires com.festivaltap.persistence.jdk;
-
-        /**
-         * API contract DTOs shared with ingress adapters.
-         */
         requires com.festivaltap.contract;
-
-        /**
-         * Pure-JDK HTTP ingress adapters and server runtime components.
-         */
         requires com.festivaltap.ingress.jdk;
 
-        /**
-         * Standalone pure-JDK backend entry point.
-         */
-        exports com.festivaltap.deploy.jdk;
-
-        /**
-         * Application entrypoints and starter utilities.
-         */
-        exports com.festivaltap.deploy.jdk.app;
-
-        /**
-         * Runtime and assembly configuration types.
-         */
-        exports com.festivaltap.deploy.jdk.app.config;
-
-        /**
-         * Application assembly contracts and pure-JDK factory wiring.
-         */
-        exports com.festivaltap.deploy.jdk.app.factory.assembley;
-
-        /**
-         * HTTP server lifecycle contracts and implementations.
-         */
-        exports com.festivaltap.deploy.jdk.app.factory.httpserver;
+        exports com.festivaltap.deploy.jdk.api.config;
+        exports com.festivaltap.deploy.jdk.api.factory;
+        exports com.festivaltap.deploy.jdk.api.health;
+        exports com.festivaltap.deploy.jdk.impl.app;
 }

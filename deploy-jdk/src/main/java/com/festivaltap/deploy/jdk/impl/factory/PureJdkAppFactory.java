@@ -1,4 +1,4 @@
-package com.festivaltap.deploy.jdk.app.factory.assembley;
+package com.festivaltap.deploy.jdk.impl.factory;
 
 import com.festival.tap.core.domain.service.TapEventIngressService;
 import com.festival.tap.core.domain.service.TapService;
@@ -15,9 +15,9 @@ import com.festival.tap.core.ports.out.TimeProviderPort;
 import com.festival.tap.ingress.Ingress;
 import com.festival.tap.ingress.Jdk;
 import com.festival.tap.ingress.TapHttpServer;
-import com.festivaltap.deploy.jdk.app.config.JdkConfig;
-import com.festivaltap.deploy.jdk.app.factory.httpserver.DefaultJdkHttpServerLifecycle;
-import com.festivaltap.deploy.jdk.app.factory.httpserver.JdkHttpServerLifecycle;
+import com.festivaltap.deploy.jdk.api.factory.AppFactory;
+import com.festivaltap.deploy.jdk.api.health.HealthCheckController;
+import com.festivaltap.deploy.jdk.impl.config.JdkConfig;
 import com.festivaltap.persistence.api.TapPersistence;
 
 import java.util.Objects;
@@ -113,7 +113,9 @@ public final class PureJdkAppFactory implements AppFactory<JdkConfig, JdkHttpSer
                         jdkCore.tapEventUseCase(),
                         jdkCore.usageReportUseCase()
                 );
-        return new JdkIngressComponents(jdkCore, httpServer);
+        HealthCheckController healthCheckController =
+                HealthCheckController.fromReadiness(() -> httpServer.port() > 0);
+        return new JdkIngressComponents(jdkCore, httpServer, healthCheckController);
     }
 
     @Override
@@ -122,7 +124,12 @@ public final class PureJdkAppFactory implements AppFactory<JdkConfig, JdkHttpSer
         PersistenceComponents persistence = createPersistence(overrideConfig);
         CoreComponents core = createCore(overrideConfig, persistence);
         IngressComponents ingress = createIngress(overrideConfig, core);
-        return new DefaultJdkHttpServerLifecycle(overrideConfig, (JdkIngressComponents) ingress);
+        JdkIngressComponents jdkIngress = (JdkIngressComponents) ingress;
+        return new DefaultJdkHttpServerLifecycle(
+                overrideConfig,
+                jdkIngress,
+                jdkIngress.healthCheckController()
+        );
     }
 
     /**
@@ -166,11 +173,13 @@ public final class PureJdkAppFactory implements AppFactory<JdkConfig, JdkHttpSer
      */
     public record JdkIngressComponents(
             CoreComponents core,
-            TapHttpServer httpServer
+            TapHttpServer httpServer,
+            HealthCheckController healthCheckController
     ) implements IngressComponents {
         public JdkIngressComponents {
             Objects.requireNonNull(core, "core must not be null");
             Objects.requireNonNull(httpServer, "httpServer must not be null");
+            Objects.requireNonNull(healthCheckController, "healthCheckController must not be null");
         }
     }
 }

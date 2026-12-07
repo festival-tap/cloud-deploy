@@ -1,9 +1,9 @@
 package com.festivaltap.deploy.jdk.app.factory;
 
-import com.festivaltap.deploy.jdk.app.config.AssemblyConfig;
-import com.festivaltap.deploy.jdk.app.config.JdkConfig;
-import com.festivaltap.deploy.jdk.app.factory.assembley.AppFactory;
-import com.festivaltap.deploy.jdk.app.factory.httpserver.JdkHttpServerLifecycle;
+import com.festivaltap.deploy.jdk.api.config.AssemblyConfig;
+import com.festivaltap.deploy.jdk.impl.config.JdkConfig;
+import com.festivaltap.deploy.jdk.api.factory.AppFactory;
+import com.festivaltap.deploy.jdk.impl.factory.JdkHttpServerLifecycle;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;

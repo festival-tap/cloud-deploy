@@ -1,4 +1,4 @@
-package com.festivaltap.deploy.jdk.app.config;
+package com.festivaltap.deploy.jdk.api.config;
 
 import java.time.Clock;
 
