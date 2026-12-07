@@ -42,15 +42,32 @@
 
   <repositories>
     <repository>
-      <id>github</id>
-      <name>GitHub Packages — festival-tap</name>
-      <url>https://maven.pkg.github.com/festival-tap</url>
-      <releases>
-        <enabled>true</enabled>
-      </releases>
-      <snapshots>
-        <enabled>true</enabled>
-      </snapshots>
+      <id>github-ports</id>
+      <name>GitHub Packages — festival-tap/ports</name>
+      <url>https://maven.pkg.github.com/festival-tap/ports</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+    <repository>
+      <id>github-core</id>
+      <name>GitHub Packages — festival-tap/core</name>
+      <url>https://maven.pkg.github.com/festival-tap/core</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+    <repository>
+      <id>github-persistence</id>
+      <name>GitHub Packages — festival-tap/persistence</name>
+      <url>https://maven.pkg.github.com/festival-tap/persistence</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+    <repository>
+      <id>github-ingress</id>
+      <name>GitHub Packages — festival-tap/ingress</name>
+      <url>https://maven.pkg.github.com/festival-tap/ingress</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
     </repository>
   </repositories>
 

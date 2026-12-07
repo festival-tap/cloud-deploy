@@ -6,12 +6,11 @@
 #    Continuous integration, artifact publication, and remote deployment
 #    workflow on GitHub Actions for the pure-JDK deployment assembly
 #    (`com.festivaltap:deploy-jdk`, version 1.0.0).
-#    - `verify`: Authenticates to GitHub Packages, runs unit/integration tests,
-#      `run-all.sh` (port 18080), and `run-auth-acceptance.sh` (port 18081)
-#      via `mvn -B verify`.
+#    - `verify`: Configures Maven server auth for GitHub Packages repo URLs,
+#      runs unit/integration tests, `run-all.sh` (port 18080), and
+#      `run-auth-acceptance.sh` (port 18081) via `mvn -B verify`.
 #    - `publish-package`: Publishes the built Maven artifact to GitHub
-#      Packages (`https://maven.pkg.github.com/festival-tap`) on `main` pushes,
-#      version tags (`v*`), or GitHub releases.
+#      Packages on `main` pushes, version tags (`v*`), or GitHub releases.
 #    - `deploy-remote`: Copies `deploy-jdk-1.0.0.jar` to a reachable target
 #      host over SSH, starts the authorized pure-JDK runtime with configured
 #      secrets, and verifies health to report the live URL.
@@ -22,8 +21,9 @@
 #      so `${project.basedir}/../../user-stories` resolves cleanly.
 #    - Uses Temurin JDK 24 to match `maven.compiler.release` `24` in
 #      `deploy-jdk/pom.xml`.
-#    - Configures `setup-java` with `server-id: github` and `packages: read`
-#      so internal `festival-tap` packages resolve from GitHub Packages.
+#    - Writes `~/.m2/settings.xml` with `<server>` entries matching each
+#      `<repository><id>` in `deploy-jdk/pom.xml` (`github-ports`,
+#      `github-core`, `github-persistence`, `github-ingress`, plus `github`).
 #    - Requires repository secrets for remote deployment: `DEPLOY_HOST`,
 #      `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PORT` (optional, default 22),
 #      `APP_PORT` (optional, default 8080), `ADMIN_USER`, and `ADMIN_PASS`.
@@ -69,22 +69,56 @@ jobs:
           repository: festival-tap/user-stories
           path: user-stories
 
-      - name: Set up JDK 24 & GitHub Packages read auth
+      - name: Set up JDK 24
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '24'
           cache: maven
           cache-dependency-path: cloud-deploy/deploy-jdk/pom.xml
-          server-id: github
-          server-username: ACTOR
-          server-password: TOKEN
 
-      - name: Verify deploy-jdk (unit, integration, and acceptance suites)
-        working-directory: cloud-deploy/deploy-jdk
+      - name: Configure Maven settings for GitHub Packages repositories
         env:
           ACTOR: ${{ github.actor }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<EOF
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
+            <servers>
+              <server>
+                <id>github</id>
+                <username>${ACTOR}</username>
+                <password>${TOKEN}</password>
+              </server>
+              <server>
+                <id>github-ports</id>
+                <username>${ACTOR}</username>
+                <password>${TOKEN}</password>
+              </server>
+              <server>
+                <id>github-core</id>
+                <username>${ACTOR}</username>
+                <password>${TOKEN}</password>
+              </server>
+              <server>
+                <id>github-persistence</id>
+                <username>${ACTOR}</username>
+                <password>${TOKEN}</password>
+              </server>
+              <server>
+                <id>github-ingress</id>
+                <username>${ACTOR}</username>
+                <password>${TOKEN}</password>
+              </server>
+            </servers>
+          </settings>
+          EOF
+
+      - name: Verify deploy-jdk (unit, integration, and acceptance suites)
+        working-directory: cloud-deploy/deploy-jdk
         run: mvn -B verify
 
       - name: Upload deploy-jdk JAR artifact
@@ -111,25 +145,39 @@ jobs:
         with:
           path: cloud-deploy
 
-      - name: Set up JDK 24 & GitHub Packages auth
+      - name: Set up JDK 24
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '24'
           cache: maven
           cache-dependency-path: cloud-deploy/deploy-jdk/pom.xml
-          server-id: github
-          server-username: ACTOR
-          server-password: TOKEN
 
-      - name: Deploy artifact to GitHub Packages
-        working-directory: cloud-deploy/deploy-jdk
+      - name: Configure Maven settings for GitHub Packages
         env:
           ACTOR: ${{ github.actor }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<EOF
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
+            <servers>
+              <server>
+                <id>github</id>
+                <username>${ACTOR}</username>
+                <password>${TOKEN}</password>
+              </server>
+            </servers>
+          </settings>
+          EOF
+
+      - name: Deploy artifact to GitHub Packages
+        working-directory: cloud-deploy/deploy-jdk
         run: >-
           mvn -B deploy -DskipTests -DskipAcceptance=true
-          -DaltDeploymentRepository=github::default::https://maven.pkg.github.com/festival-tap
+          -DaltDeploymentRepository=github::default::https://maven.pkg.github.com/festival-tap/cloud-deploy
 
   deploy-remote:
     name: Deploy to Reachable Host
