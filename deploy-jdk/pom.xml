@@ -40,6 +40,20 @@
     <skipAcceptance>false</skipAcceptance>
   </properties>
 
+  <repositories>
+    <repository>
+      <id>github</id>
+      <name>GitHub Packages — festival-tap</name>
+      <url>https://maven.pkg.github.com/festival-tap</url>
+      <releases>
+        <enabled>true</enabled>
+      </releases>
+      <snapshots>
+        <enabled>true</enabled>
+      </snapshots>
+    </repository>
+  </repositories>
+
   <!--
     Intentionally no <dependencies> entry for user-stories:
     acceptance tests run out-of-process against the live HTTP endpoint

@@ -6,8 +6,9 @@
 #    Continuous integration, artifact publication, and remote deployment
 #    workflow on GitHub Actions for the pure-JDK deployment assembly
 #    (`com.festivaltap:deploy-jdk`, version 1.0.0).
-#    - `verify`: Runs unit/integration tests, `run-all.sh` (port 18080), and
-#      `run-auth-acceptance.sh` (port 18081) via `mvn -B verify`.
+#    - `verify`: Authenticates to GitHub Packages, runs unit/integration tests,
+#      `run-all.sh` (port 18080), and `run-auth-acceptance.sh` (port 18081)
+#      via `mvn -B verify`.
 #    - `publish-package`: Publishes the built Maven artifact to GitHub
 #      Packages (`https://maven.pkg.github.com/festival-tap`) on `main` pushes,
 #      version tags (`v*`), or GitHub releases.
@@ -21,6 +22,8 @@
 #      so `${project.basedir}/../../user-stories` resolves cleanly.
 #    - Uses Temurin JDK 24 to match `maven.compiler.release` `24` in
 #      `deploy-jdk/pom.xml`.
+#    - Configures `setup-java` with `server-id: github` and `packages: read`
+#      so internal `festival-tap` packages resolve from GitHub Packages.
 #    - Requires repository secrets for remote deployment: `DEPLOY_HOST`,
 #      `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PORT` (optional, default 22),
 #      `APP_PORT` (optional, default 8080), `ADMIN_USER`, and `ADMIN_PASS`.
@@ -50,6 +53,9 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
 
     steps:
       - name: Checkout cloud-deploy
@@ -63,16 +69,22 @@ jobs:
           repository: festival-tap/user-stories
           path: user-stories
 
-      - name: Set up JDK 24
+      - name: Set up JDK 24 & GitHub Packages read auth
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '24'
           cache: maven
           cache-dependency-path: cloud-deploy/deploy-jdk/pom.xml
+          server-id: github
+          server-username: ACTOR
+          server-password: TOKEN
 
       - name: Verify deploy-jdk (unit, integration, and acceptance suites)
         working-directory: cloud-deploy/deploy-jdk
+        env:
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: mvn -B verify
 
       - name: Upload deploy-jdk JAR artifact
