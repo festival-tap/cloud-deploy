@@ -135,6 +135,30 @@
               </environmentVariables>
             </configuration>
           </execution>
+          <execution>
+            <id>run-auth-acceptance</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${skipAcceptance}</skip>
+              <executable>/usr/bin/env</executable>
+              <workingDirectory>${project.basedir}/../scripts</workingDirectory>
+              <arguments>
+                <argument>bash</argument>
+                <argument>${project.basedir}/../scripts/run-auth-acceptance.sh</argument>
+              </arguments>
+              <environmentVariables>
+                <USER_STORIES_DIR>${project.basedir}/../../user-stories</USER_STORIES_DIR>
+                <RUNNING_INSIDE_MAVEN>1</RUNNING_INSIDE_MAVEN>
+                <SKIP_BUILD>true</SKIP_BUILD>
+                <PORT>18081</PORT>
+                <ADMIN_USER>admin</ADMIN_USER>
+                <ADMIN_PASS>admax</ADMIN_PASS>
+              </environmentVariables>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

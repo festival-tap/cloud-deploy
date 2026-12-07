@@ -1,0 +1,61 @@
+# ==============================================================================
+# SPECIFICATION: .github/workflows/deploy-jdk-ci.yml
+# ==============================================================================
+#
+# 1. PURPOSE & SCOPE
+#    Continuous integration workflow on GitHub Actions for the pure-JDK
+#    deployment assembly (`com.festivaltap:deploy-jdk`, version 1.0.0). Runs
+#    unit/integration tests, the standard acceptance suite (`run-all.sh` on
+#    port 18080), and the HTTP Basic authorization acceptance suite
+#    (`run-auth-acceptance.sh` on port 18081) via `mvn -B verify`.
+#
+# 2. OPERATIONAL NOTES
+#    - Checks out both `festival-tap/cloud-deploy` (into `cloud-deploy`) and
+#      `festival-tap/user-stories` (into `user-stories`) as sibling directories
+#      so `${project.basedir}/../../user-stories` resolves cleanly.
+#    - Uses Temurin JDK 24 to match `maven.compiler.release` `24` in
+#      `deploy-jdk/pom.xml`.
+#    - Configure Maven repository/registry credentials in `setup-java` if
+#      internal artifacts are fetched from a private/GitHub Packages feed.
+#
+# 3. TRIGGERS
+#    - Push and pull_request on `main`
+#    - Manual dispatch via `workflow_dispatch`
+# ==============================================================================
+
+name: Deploy JDK CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout cloud-deploy
+        uses: actions/checkout@v7
+        with:
+          path: cloud-deploy
+
+      - name: Checkout user-stories
+        uses: actions/checkout@v7
+        with:
+          repository: festival-tap/user-stories
+          path: user-stories
+
+      - name: Set up JDK 24
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '24'
+          cache: maven
+          cache-dependency-path: cloud-deploy/deploy-jdk/pom.xml
+
+      - name: Verify deploy-jdk (unit, integration, and acceptance suites)
+        working-directory: cloud-deploy/deploy-jdk
+        run: mvn -B verify

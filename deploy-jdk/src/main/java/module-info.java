@@ -57,6 +57,7 @@
  */
 module com.festivaltap.deploy.jdk {
         requires jdk.httpserver;
+        requires java.net.http;
         requires com.festivaltap.core.ports;
         requires com.festival.tap.core.domain;
         requires com.festivaltap.persistence.jdk;
