@@ -6,8 +6,8 @@
  *   <li><strong>Target-Agnostic Composition Backbone ({@code api.*}):</strong>
  *       Defines and exports the core assembly contracts ({@code AssemblyConfig},
  *       {@code AppAssembly}, {@code AppFactory}, {@code HealthCheckController},
- *       and {@code HealthStatus}) reused by cloud-specific deployment modules such
- *       as {@code com.festivaltap.deploy.aws}.</li>
+ *       {@code HealthStatus}, {@code AuthDecision}, {@code RouteAccessPolicy},
+ *       and {@code BasicAuthFilter}) reused across deployment targets and assemblies.</li>
  *   <li><strong>Standalone Pure-JDK Runtime ({@code impl.*}):</strong>
  *       Wires pure-JDK persistence, core domain services, and {@code jdk.httpserver}
  *       ingress into a zero-cloud local executable without pulling in AWS SDKs
@@ -43,6 +43,10 @@
  *   <li>{@code com.festivaltap.deploy.jdk.api.health}: Exported so deployment
  *       targets can share transport-agnostic health check contracts and status
  *       models ({@code HealthCheckController}, {@code HealthStatus}).</li>
+ *   <li>{@code com.festivaltap.deploy.jdk.api.security}: Exported so HTTP ingress
+ *       wrappers and deployment targets can enforce route access policies and Basic
+ *       authentication ({@code AuthDecision}, {@code RouteAccessPolicy},
+ *       {@code BasicAuthFilter}).</li>
  *   <li>{@code com.festivaltap.deploy.jdk.impl.app}: Exported so JVM launchers,
  *       CLI scripts, and external test runners can invoke the standalone entry point
  *       ({@code JdkAppStarter}), while internal wiring packages ({@code impl.config},
@@ -62,5 +66,6 @@ module com.festivaltap.deploy.jdk {
         exports com.festivaltap.deploy.jdk.api.config;
         exports com.festivaltap.deploy.jdk.api.factory;
         exports com.festivaltap.deploy.jdk.api.health;
+        exports com.festivaltap.deploy.jdk.api.security;
         exports com.festivaltap.deploy.jdk.impl.app;
 }
