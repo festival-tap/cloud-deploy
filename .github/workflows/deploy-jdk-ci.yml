@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy_target:
-        description: 'Deploy to remote host after verification (true/false)'
+        description: 'Deploy to runner after verification (true/false)'
         required: false
         default: 'true'
 
@@ -104,7 +104,6 @@ jobs:
         with:
           path: cloud-deploy
 
-      # ADDED: Checkout ingress to fix the missing parent POM
       - name: Checkout ingress
         uses: actions/checkout@v4
         with:
@@ -143,7 +142,6 @@ jobs:
           </settings>
           EOF
 
-      # ADDED: Install the ingress parent POM locally
       - name: Build and install ingress parent POM
         working-directory: ingress
         run: mvn -B install -N -DskipTests
@@ -154,8 +152,8 @@ jobs:
           mvn -B deploy -DskipTests -DskipAcceptance=true
           -DaltDeploymentRepository=github::default::https://maven.pkg.github.com/festival-tap/cloud-deploy
 
-  deploy-remote:
-    name: Deploy to Reachable Host
+  deploy-runner:
+    name: Deploy to GitHub Runner
     needs: [ verify, publish-package ]
     if: >-
       github.event_name != 'pull_request' &&
@@ -171,57 +169,42 @@ jobs:
           name: deploy-jdk-jar
           path: dist
 
-      - name: Configure SSH and deploy JAR
+      - name: Set up JDK 24
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '24'
+
+      - name: Run JAR locally on the runner
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           APP_PORT: ${{ secrets.APP_PORT || '8080' }}
-          ADMIN_USER: ${{ secrets.ADMIN_USER }}
-          ADMIN_PASS: ${{ secrets.ADMIN_PASS }}
+          ADMIN_USER: ${{ secrets.ADMIN_USER || 'admin' }}
+          ADMIN_PASS: ${{ secrets.ADMIN_PASS || 'admax' }}
         run: |
           set -euo pipefail
-          test -n "${DEPLOY_HOST}"
-          test -n "${DEPLOY_USER}"
-          test -n "${DEPLOY_SSH_KEY}"
-          test -n "${ADMIN_USER}"
-          test -n "${ADMIN_PASS}"
-
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "${DEPLOY_SSH_KEY}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -p "${DEPLOY_PORT}" -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts 2>/dev/null
-
           JAR_PATH="$(find dist -maxdepth 1 -name 'deploy-jdk-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
-          test -n "${JAR_PATH}"
-
-          ssh -p "${DEPLOY_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" "mkdir -p /opt/festival-tap/deploy-jdk"
-          scp -P "${DEPLOY_PORT}" "${JAR_PATH}" "${DEPLOY_USER}@${DEPLOY_HOST}:/opt/festival-tap/deploy-jdk/deploy-jdk.jar"
-
-          ssh -p "${DEPLOY_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "APP_PORT='${APP_PORT}' ADMIN_USER='${ADMIN_USER}' ADMIN_PASS='${ADMIN_PASS}' bash -s" <<'EOF'
-          set -euo pipefail
-          pkill -f 'com.festivaltap.deploy.jdk.impl.factory.AuthJdkAppStarter' || true
+          
+          echo "Starting application on port ${APP_PORT}..."
           nohup env APP_PORT="${APP_PORT}" ADMIN_USER="${ADMIN_USER}" ADMIN_PASS="${ADMIN_PASS}" \
-            java -jar /opt/festival-tap/deploy-jdk/deploy-jdk.jar "${APP_PORT}" \
-            > /opt/festival-tap/deploy-jdk/auth-jdk.log 2>&1 < /dev/null &
+            java -jar "${JAR_PATH}" "${APP_PORT}" \
+            > app.log 2>&1 < /dev/null &
+
+          # Wait for the app to be healthy
+          echo "Waiting for service to become healthy..."
           for i in $(seq 1 30); do
             if curl -fsS "http://127.0.0.1:${APP_PORT}/api/v1/dispenser" >/dev/null 2>&1; then
-              echo "Service healthy on port ${APP_PORT}"
+              echo "✅ Service healthy on port ${APP_PORT}"
               exit 0
             fi
             sleep 1
           done
-          echo "Timed out waiting for service on port ${APP_PORT}" >&2
-          cat /opt/festival-tap/deploy-jdk/auth-jdk.log >&2
+          
+          echo "❌ Timed out waiting for service on port ${APP_PORT}" >&2
+          cat app.log >&2
           exit 1
-          EOF
 
-      - name: Print deployed endpoint URL
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          APP_PORT: ${{ secrets.APP_PORT || '8080' }}
+      - name: Print logs (Demonstration)
+        if: always()
         run: |
-          echo "Deployed API Base URL: http://${DEPLOY_HOST}:${APP_PORT}/api/v1"
-          echo "BASE_URL=http://${DEPLOY_HOST}:${APP_PORT}/api/v1" >> "$GITHUB_STEP_SUMMARY"
+          echo "--- Application Logs ---"
+          cat app.log
