@@ -69,6 +69,20 @@
       <releases><enabled>true</enabled></releases>
       <snapshots><enabled>true</enabled></snapshots>
     </repository>
+    <repository>
+      <id>github-sugarcoat-labs-core</id>
+      <name>GitHub Packages — sugarcoat-labs/persistence-engines-core</name>
+      <url>https://maven.pkg.github.com/sugarcoat-labs/persistence-engines-core</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+    <repository>
+      <id>github-sugarcoat-labs-dynamodb</id>
+      <name>GitHub Packages — sugarcoat-labs/persistence-engines-dynamodb</name>
+      <url>https://maven.pkg.github.com/sugarcoat-labs/persistence-engines-dynamodb</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
   </repositories>
 
   <!--

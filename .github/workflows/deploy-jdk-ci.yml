@@ -113,6 +113,16 @@ jobs:
                 <username>${ACTOR}</username>
                 <password>${TOKEN}</password>
               </server>
+              <server>
+                <id>github-sugarcoat-labs-core</id>
+                <username>${ACTOR}</username>
+                <password>${TOKEN}</password>
+              </server>
+              <server>
+                <id>github-sugarcoat-labs-dynamodb</id>
+                <username>${ACTOR}</username>
+                <password>${TOKEN}</password>
+              </server>
             </servers>
           </settings>
           EOF
