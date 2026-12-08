@@ -156,11 +156,10 @@
             </goals>
             <configuration>
               <skip>${skipAcceptance}</skip>
-              <executable>/usr/bin/env</executable>
+              <executable>bash</executable>
               <workingDirectory>${project.basedir}/../scripts</workingDirectory>
               <arguments>
-                <argument>bash</argument>
-                <argument>${project.basedir}/../scripts/run-all.sh</argument>
+                <argument>run-all.sh</argument>
               </arguments>
               <environmentVariables>
                 <USER_STORIES_DIR>${project.basedir}/../../user-stories</USER_STORIES_DIR>
@@ -176,11 +175,10 @@
             </goals>
             <configuration>
               <skip>${skipAcceptance}</skip>
-              <executable>/usr/bin/env</executable>
+              <executable>bash</executable>
               <workingDirectory>${project.basedir}/../scripts</workingDirectory>
               <arguments>
-                <argument>bash</argument>
-                <argument>${project.basedir}/../scripts/run-auth-acceptance.sh</argument>
+                <argument>run-auth-acceptance.sh</argument>
               </arguments>
               <environmentVariables>
                 <USER_STORIES_DIR>${project.basedir}/../../user-stories</USER_STORIES_DIR>

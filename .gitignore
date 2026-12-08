@@ -23,6 +23,3 @@ create-modules.sh
 
 # Dump
 **/.ai/dump/output/repo-dump.txt
-
-# Scripts
-scripts/
