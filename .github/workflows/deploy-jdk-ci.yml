@@ -123,11 +123,13 @@ jobs:
                     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                     xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
             <servers>
-              <server>
-                <id>github</id>
-                <username>${ACTOR}</username>
-                <password>${TOKEN}</password>
-              </server>
+              <server><id>github</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
+              <server><id>github-ports</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
+              <server><id>github-core</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
+              <server><id>github-persistence</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
+              <server><id>github-ingress</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
+              <server><id>github-sugarcoat-labs-core</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
+              <server><id>github-sugarcoat-labs-dynamodb</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
             </servers>
           </settings>
           EOF
