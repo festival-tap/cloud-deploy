@@ -42,16 +42,9 @@
 
   <repositories>
     <repository>
-      <id>github-ports</id>
-      <name>GitHub Packages — festival-tap/ports</name>
-      <url>https://maven.pkg.github.com/festival-tap/ports</url>
-      <releases><enabled>true</enabled></releases>
-      <snapshots><enabled>true</enabled></snapshots>
-    </repository>
-    <repository>
-      <id>github-core</id>
-      <name>GitHub Packages — festival-tap/core</name>
-      <url>https://maven.pkg.github.com/festival-tap/core</url>
+      <id>github-ingress</id>
+      <name>GitHub Packages — festival-tap/ingress</name>
+      <url>https://maven.pkg.github.com/festival-tap/ingress</url>
       <releases><enabled>true</enabled></releases>
       <snapshots><enabled>true</enabled></snapshots>
     </repository>
@@ -63,9 +56,16 @@
       <snapshots><enabled>true</enabled></snapshots>
     </repository>
     <repository>
-      <id>github-ingress</id>
-      <name>GitHub Packages — festival-tap/ingress</name>
-      <url>https://maven.pkg.github.com/festival-tap/ingress</url>
+      <id>github-core</id>
+      <name>GitHub Packages — festival-tap/core</name>
+      <url>https://maven.pkg.github.com/festival-tap/core</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+    <repository>
+      <id>github-ports</id>
+      <name>GitHub Packages — festival-tap/ports</name>
+      <url>https://maven.pkg.github.com/festival-tap/ports</url>
       <releases><enabled>true</enabled></releases>
       <snapshots><enabled>true</enabled></snapshots>
     </repository>
