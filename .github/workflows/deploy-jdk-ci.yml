@@ -83,8 +83,10 @@ jobs:
       - name: Upload deploy-jdk JAR artifact
         uses: actions/upload-artifact@v4
         with:
-          name: deploy-jdk-jar
-          path: cloud-deploy/deploy-jdk/target/deploy-jdk-*.jar
+          name: deploy-jdk-artifact
+          path: |
+            cloud-deploy/deploy-jdk/target/deploy-jdk-*.jar
+            cloud-deploy/deploy-jdk/target/modules/
           if-no-files-found: error
 
   publish-package:
@@ -163,10 +165,10 @@ jobs:
     environment: production
 
     steps:
-      - name: Download deploy-jdk JAR artifact
+      - name: Download deploy-jdk artifact
         uses: actions/download-artifact@v4
         with:
-          name: deploy-jdk-jar
+          name: deploy-jdk-artifact
           path: dist
 
       - name: Set up JDK 24
@@ -175,7 +177,7 @@ jobs:
           distribution: temurin
           java-version: '24'
 
-      - name: Run JAR locally on the runner
+      - name: Run JAR locally on the runner (JPMS mode)
         env:
           APP_PORT: ${{ secrets.APP_PORT || '8080' }}
           ADMIN_USER: ${{ secrets.ADMIN_USER || 'admin' }}
@@ -183,10 +185,12 @@ jobs:
         run: |
           set -euo pipefail
           JAR_PATH="$(find dist -maxdepth 1 -name 'deploy-jdk-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
+          MODULE_PATH="$(pwd)/dist/modules"
           
-          echo "Starting application on port ${APP_PORT}..."
+          echo "Starting application on port ${APP_PORT} using module-path..."
           nohup env APP_PORT="${APP_PORT}" ADMIN_USER="${ADMIN_USER}" ADMIN_PASS="${ADMIN_PASS}" \
-            java -jar "${JAR_PATH}" "${APP_PORT}" \
+            java --module-path "${MODULE_PATH}" \
+                 --module com.festivaltap.deploy.jdk/com.festivaltap.deploy.jdk.impl.app.JdkAppStarter "${APP_PORT}" \
             > app.log 2>&1 < /dev/null &
 
           # Wait for the app to be healthy

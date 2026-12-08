@@ -78,6 +78,11 @@
     </repository>
   </repositories>
 
+  <!--
+    Intentionally no <dependencies> entry for user-stories:
+    acceptance tests run out-of-process against the live HTTP endpoint
+    (BASE_URL) orchestrated by scripts/run-jdk-acceptance.sh.
+  -->
   <dependencies>
     <!-- Production-scope Festival Tap component modules -->
     <dependency>
@@ -143,6 +148,27 @@
           </archive>
         </configuration>
       </plugin>
+
+      <!-- Copy all runtime dependencies to target/modules for JPMS execution -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <id>copy-dependencies</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy-dependencies</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/modules</outputDirectory>
+              <includeScope>runtime</includeScope>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>
