@@ -42,13 +42,6 @@
 
   <repositories>
     <repository>
-      <id>github-ingress</id>
-      <name>GitHub Packages — festival-tap/ingress</name>
-      <url>https://maven.pkg.github.com/festival-tap/ingress</url>
-      <releases><enabled>true</enabled></releases>
-      <snapshots><enabled>true</enabled></snapshots>
-    </repository>
-    <repository>
       <id>github-persistence</id>
       <name>GitHub Packages — festival-tap/persistence</name>
       <url>https://maven.pkg.github.com/festival-tap/persistence</url>
@@ -85,11 +78,6 @@
     </repository>
   </repositories>
 
-  <!--
-    Intentionally no <dependencies> entry for user-stories:
-    acceptance tests run out-of-process against the live HTTP endpoint
-    (BASE_URL) orchestrated by scripts/run-jdk-acceptance.sh.
-  -->
   <dependencies>
     <!-- Production-scope Festival Tap component modules -->
     <dependency>
