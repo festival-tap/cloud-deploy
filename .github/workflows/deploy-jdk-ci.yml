@@ -184,10 +184,11 @@ jobs:
           ADMIN_PASS: ${{ secrets.ADMIN_PASS || 'admax' }}
         run: |
           set -euo pipefail
-          JAR_PATH="$(find dist -maxdepth 1 -name 'deploy-jdk-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
-          MODULE_PATH="$(pwd)/dist/modules"
           
-          echo "Starting application on port ${APP_PORT} using module-path..."
+          # Construct module path to include BOTH the main jar and the dependencies
+          MODULE_PATH="$(pwd)/dist:$(pwd)/dist/modules"
+          
+          echo "Starting application on port ${APP_PORT} using module-path: ${MODULE_PATH}"
           nohup env APP_PORT="${APP_PORT}" ADMIN_USER="${ADMIN_USER}" ADMIN_PASS="${ADMIN_PASS}" \
             java --module-path "${MODULE_PATH}" \
                  --module com.festivaltap.deploy.jdk/com.festivaltap.deploy.jdk.impl.app.JdkAppStarter "${APP_PORT}" \
