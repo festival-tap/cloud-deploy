@@ -152,11 +152,12 @@ jobs:
         working-directory: cloud-deploy/deploy-jdk
         run: >-
           mvn -B deploy -DskipTests -DskipAcceptance=true
-          -DaltDeploymentRepository=github::default::https://github.com
+          -Daether.connector.http.retryHandler.count=5
+          -DaltDeploymentRepository=github::default::https://maven.pkg.github.com/festival-tap/cloud-deploy
 
   publish-docker:
     name: Build, Verify & Push Docker Image to GHCR
-    needs: [ verify, publish-package ]
+    needs: [ verify ]
     if: >-
       github.event_name != 'pull_request' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || inputs.deploy_target == 'true')
