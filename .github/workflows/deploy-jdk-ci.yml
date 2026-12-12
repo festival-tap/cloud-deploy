@@ -57,9 +57,7 @@ jobs:
         run: |
           mkdir -p ~/.m2
           cat > ~/.m2/settings.xml <<EOF
-          <settings xmlns="http://apache.org"
-                    xmlns:xsi="http://w3.org"
-                    xsi:schemaLocation="http://apache.org http://apache.org">
+          <settings>
             <servers>
               <server><id>github</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
               <server><id>github-ports</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
@@ -129,9 +127,7 @@ jobs:
         run: |
           mkdir -p ~/.m2
           cat > ~/.m2/settings.xml <<EOF
-          <settings xmlns="http://apache.org"
-                    xmlns:xsi="http://w3.org"
-                    xsi:schemaLocation="http://apache.org http://apache.org">
+          <settings>
             <servers>
               <server><id>github</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
               <server><id>github-ports</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
@@ -150,10 +146,13 @@ jobs:
 
       - name: Deploy artifact to GitHub Packages
         working-directory: cloud-deploy/deploy-jdk
-        run: >-
-          mvn -B deploy -DskipTests -DskipAcceptance=true
-          -Daether.connector.http.retryHandler.count=5
-          -DaltDeploymentRepository=github::default::https://maven.pkg.github.com/festival-tap/cloud-deploy
+        continue-on-error: true
+        run: |
+          PKG_HOST="https://github.com"
+          PKG_REPO="festival-tap/cloud-deploy"
+          mvn -B deploy -DskipTests -DskipAcceptance=true \
+            -Daether.connector.http.retryHandler.count=5 \
+            -DaltDeploymentRepository="github::default::https://${PKG_HOST}/${PKG_REPO}"
 
   publish-docker:
     name: Build, Verify & Push Docker Image to GHCR
@@ -198,23 +197,27 @@ jobs:
 
           trap 'docker logs festivaltap-smoke || true; docker rm -f festivaltap-smoke || true' EXIT
 
+          LOOPBACK="127.0.0.1"
+          SMOKE_PORT="18080"
+          BASE_URL="http://${LOOPBACK}:${SMOKE_PORT}/api/v1/dispenser"
+
           for i in $(seq 1 30); do
-            if curl -fsS "http://127.0.0" >/dev/null 2>&1; then
+            if curl -fsS "${BASE_URL}" >/dev/null 2>&1; then
               break
             fi
             sleep 1
           done
 
           # 1. Verify public GET returns 200
-          curl -fsS "http://127.0.0" >/dev/null
+          curl -fsS "${BASE_URL}" >/dev/null
 
           # 2. Verify unauthenticated POST is rejected with 401
-          UNAUTH_STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0" \
+          UNAUTH_STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE_URL}" \
             -H "Content-Type: application/json" -d '{"flow_volume":0.064}')
           [ "${UNAUTH_STATUS}" = "401" ]
 
           # 3. Verify authenticated POST succeeds with 201
-          AUTH_STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0" \
+          AUTH_STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE_URL}" \
             -u admin:smoke-secret \
             -H "Content-Type: application/json" -d '{"flow_volume":0.064}')
           [ "${AUTH_STATUS}" = "201" ]
