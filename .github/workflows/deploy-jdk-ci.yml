@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy_target:
-        description: 'Deploy to runner after verification (true/false)'
+        description: 'Build and push Docker image after verification (true/false)'
         required: false
         default: 'true'
 
@@ -57,9 +57,9 @@ jobs:
         run: |
           mkdir -p ~/.m2
           cat > ~/.m2/settings.xml <<EOF
-          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
-                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
+          <settings xmlns="http://apache.org"
+                    xmlns:xsi="http://w3.org"
+                    xsi:schemaLocation="http://apache.org http://apache.org">
             <servers>
               <server><id>github</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
               <server><id>github-ports</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
@@ -129,9 +129,9 @@ jobs:
         run: |
           mkdir -p ~/.m2
           cat > ~/.m2/settings.xml <<EOF
-          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
-                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
+          <settings xmlns="http://apache.org"
+                    xmlns:xsi="http://w3.org"
+                    xsi:schemaLocation="http://apache.org http://apache.org">
             <servers>
               <server><id>github</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
               <server><id>github-ports</id><username>${ACTOR}</username><password>${TOKEN}</password></server>
@@ -152,64 +152,95 @@ jobs:
         working-directory: cloud-deploy/deploy-jdk
         run: >-
           mvn -B deploy -DskipTests -DskipAcceptance=true
-          -DaltDeploymentRepository=github::default::https://maven.pkg.github.com/festival-tap/cloud-deploy
+          -DaltDeploymentRepository=github::default::https://github.com
 
-  deploy-runner:
-    name: Deploy to GitHub Runner
+  publish-docker:
+    name: Build, Verify & Push Docker Image to GHCR
     needs: [ verify, publish-package ]
     if: >-
       github.event_name != 'pull_request' &&
-      vars.DEPLOY_ENABLED == 'true' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || inputs.deploy_target == 'true')
     runs-on: ubuntu-latest
-    environment: production
+    permissions:
+      contents: read
+      packages: write
 
     steps:
+      - name: Checkout cloud-deploy
+        uses: actions/checkout@v4
+
       - name: Download deploy-jdk artifact
         uses: actions/download-artifact@v4
         with:
           name: deploy-jdk-artifact
           path: dist
 
-      - name: Set up JDK 24
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '24'
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-      - name: Run JAR locally on the runner (JPMS mode)
-        env:
-          APP_PORT: ${{ secrets.APP_PORT || '8080' }}
-          ADMIN_USER: ${{ secrets.ADMIN_USER || 'admin' }}
-          ADMIN_PASS: ${{ secrets.ADMIN_PASS || 'admax' }}
+      - name: Build Docker image locally for smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: dist
+          file: deploy-jdk/Dockerfile
+          load: true
+          tags: ghcr.io/festival-tap/deploy-jdk:test
+
+      - name: Smoke-test AuthJdkAppStarter container
         run: |
           set -euo pipefail
-          
-          # Construct module path to include BOTH the main jar and the dependencies
-          MODULE_PATH="$(pwd)/dist:$(pwd)/dist/modules"
-          
-          echo "Starting application on port ${APP_PORT} using module-path: ${MODULE_PATH}"
-          nohup env APP_PORT="${APP_PORT}" ADMIN_USER="${ADMIN_USER}" ADMIN_PASS="${ADMIN_PASS}" \
-            java --module-path "${MODULE_PATH}" \
-                 --module com.festivaltap.deploy.jdk/com.festivaltap.deploy.jdk.impl.app.JdkAppStarter "${APP_PORT}" \
-            > app.log 2>&1 < /dev/null &
+          docker run -d --name festivaltap-smoke -p 18080:8080 \
+            -e APP_PORT=8080 \
+            -e ADMIN_USER=admin \
+            -e ADMIN_PASS=smoke-secret \
+            ghcr.io/festival-tap/deploy-jdk:test
 
-          # Wait for the app to be healthy
-          echo "Waiting for service to become healthy..."
+          trap 'docker logs festivaltap-smoke || true; docker rm -f festivaltap-smoke || true' EXIT
+
           for i in $(seq 1 30); do
-            if curl -fsS "http://127.0.0.1:${APP_PORT}/api/v1/dispenser" >/dev/null 2>&1; then
-              echo "✅ Service healthy on port ${APP_PORT}"
-              exit 0
+            if curl -fsS "http://127.0.0" >/dev/null 2>&1; then
+              break
             fi
             sleep 1
           done
-          
-          echo "❌ Timed out waiting for service on port ${APP_PORT}" >&2
-          cat app.log >&2
-          exit 1
 
-      - name: Print logs (Demonstration)
-        if: always()
+          # 1. Verify public GET returns 200
+          curl -fsS "http://127.0.0" >/dev/null
+
+          # 2. Verify unauthenticated POST is rejected with 401
+          UNAUTH_STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0" \
+            -H "Content-Type: application/json" -d '{"flow_volume":0.064}')
+          [ "${UNAUTH_STATUS}" = "401" ]
+
+          # 3. Verify authenticated POST succeeds with 201
+          AUTH_STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0" \
+            -u admin:smoke-secret \
+            -H "Content-Type: application/json" -d '{"flow_volume":0.064}')
+          [ "${AUTH_STATUS}" = "201" ]
+
+          echo "✅ Container smoke test passed (public=200, unauth=401, auth=201)"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push Docker image to GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: dist
+          file: deploy-jdk/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/festival-tap/deploy-jdk:latest
+            ghcr.io/festival-tap/deploy-jdk:${{ github.sha }}
+
+      - name: Trigger Render deploy hook (if configured)
+        if: env.RENDER_HOOK != ''
+        env:
+          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
-          echo "--- Application Logs ---"
-          cat app.log
+          curl -fsS -X POST "${RENDER_HOOK}"
+          echo "✅ Triggered Render deployment"
