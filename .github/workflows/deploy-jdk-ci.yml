@@ -33,6 +33,7 @@ jobs:
         with:
           repository: festival-tap/user-stories
           path: user-stories
+          ref: v1.1.0
 
       - name: Checkout ingress
         uses: actions/checkout@v4
