@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Place at .ai/dump/dump-code.sh. Usage: ./dump-code.sh [--stdout]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
