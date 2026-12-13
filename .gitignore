@@ -23,3 +23,5 @@ create-modules.sh
 
 # Dump
 **/.ai/dump/output/repo-dump.txt
+# AI Tooling Dumps
+.ai/dump/output/repo-dump.txt
