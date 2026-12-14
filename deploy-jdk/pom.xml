@@ -6,7 +6,7 @@
 
   <groupId>com.festivaltap</groupId>
   <artifactId>deploy-jdk</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <packaging>jar</packaging>
 
   <name>Festival Tap — Pure-JDK Deployment Assembly</name>
@@ -32,10 +32,16 @@
     <maven.compiler.source>24</maven.compiler.source>
     <maven.compiler.target>24</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <festivaltap.components.version>1.0.0</festivaltap.components.version>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+    <!-- Component versions: ports, core, ingress at 1.1.0; persistence pinned at 1.0.0 -->
+    <festivaltap.components.version>1.1.0</festivaltap.components.version>
+    <festivaltap.persistence.version>1.0.0</festivaltap.persistence.version>
+
     <junit.jupiter.version>5.12.0</junit.jupiter.version>
     <maven.surefire.version>3.5.2</maven.surefire.version>
     <maven.jar.version>3.4.2</maven.jar.version>
+    <maven.dependency.version>3.6.1</maven.dependency.version>
     <exec-maven-plugin.version>3.5.0</exec-maven-plugin.version>
     <skipAcceptance>false</skipAcceptance>
   </properties>
@@ -84,7 +90,7 @@
     (BASE_URL) orchestrated by scripts/run-jdk-acceptance.sh.
   -->
   <dependencies>
-    <!-- Production-scope Festival Tap component modules -->
+    <!-- Bumped to 1.1.0 -->
     <dependency>
       <groupId>com.festivaltap</groupId>
       <artifactId>ports</artifactId>
@@ -97,13 +103,15 @@
     </dependency>
     <dependency>
       <groupId>com.festivaltap</groupId>
-      <artifactId>persistence-jdk</artifactId>
-      <version>${festivaltap.components.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>com.festivaltap</groupId>
       <artifactId>ingress-jdk</artifactId>
       <version>${festivaltap.components.version}</version>
+    </dependency>
+
+    <!-- Pinned at 1.0.0 -->
+    <dependency>
+      <groupId>com.festivaltap</groupId>
+      <artifactId>persistence-jdk</artifactId>
+      <version>${festivaltap.persistence.version}</version>
     </dependency>
 
     <!-- Test-scope JUnit 5 framework dependencies -->
@@ -153,7 +161,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-dependency-plugin</artifactId>
-        <version>3.6.1</version>
+        <version>${maven.dependency.version}</version>
         <executions>
           <execution>
             <id>copy-dependencies</id>

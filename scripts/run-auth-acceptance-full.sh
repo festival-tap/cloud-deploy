@@ -9,8 +9,7 @@ set -euo pipefail
 #    Runs the COMPLETE acceptance suite (all `test-us-*.sh` scripts in
 #    `${USER_STORIES_DIR}/acceptance-back`, including `test-us-06-07-authentication.sh`
 #    and all domain/cURL workflows) against the authorized pure-JDK assembly
-#    (`AuthJdkAppStarter`, version 1.0.0).
-#    Leaves `run-all.sh` and `run-auth-acceptance.sh` untouched.
+#    (`AuthJdkAppStarter`, version 1.1.0).
 #
 # 2. LAUNCH COMMANDS
 #    Default run (auto-builds if needed, starts/stops AuthJdkAppStarter):
@@ -29,7 +28,8 @@ USER_STORIES_DIR="${USER_STORIES_DIR:-${REPO_ROOT}/user-stories}"
 ACCEPTANCE_BACK_DIR="${USER_STORIES_DIR}/acceptance-back"
 POM_PATH="${DEPLOY_JDK_DIR}/pom.xml"
 M2_REPO="${M2_REPO:-${HOME}/.m2/repository}"
-FT_VERSION="${FT_VERSION:-1.0.0}"
+FT_VERSION="${FT_VERSION:-1.1.0}"
+REUSE_SERVER="${REUSE_SERVER:-0}"
 
 HOST="${HOST:-127.0.0.1}"
 PORT="${PORT:-18082}"
@@ -186,7 +186,7 @@ wait_for_server() {
 
 if [[ -n "${BASE_URL:-}" ]] && probe_url "${BASE_URL}/dispenser"; then
   log "Server already ready at ${BASE_URL} — reusing it."
-elif resolved_existing="$(find_ready_base_url "${PORT}" || true)" && [[ -n "${resolved_existing}" ]]; then
+elif [[ "${REUSE_SERVER}" == "1" ]] && resolved_existing="$(find_ready_base_url "${PORT}" || true)" && [[ -n "${resolved_existing}" ]]; then
   BASE_URL="${resolved_existing}"
   log "Server already ready at ${BASE_URL} — reusing it."
 else

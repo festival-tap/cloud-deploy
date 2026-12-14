@@ -7,22 +7,19 @@ set -euo pipefail
 #
 # 1. PURPOSE & SCOPE
 #    Orchestrates an isolated, reproducible local acceptance run for the
-#    pure-JDK deploy-jdk assembly (com.festivaltap.deploy.jdk, version 1.0.0,
+#    pure-JDK deploy-jdk assembly (com.festivaltap.deploy.jdk, version 1.1.0,
 #    Java 24). Packages the standalone deploy-jdk module, resolves the JPMS
-#    module path from local 1.0.0 JARs, picks a free port, starts JdkAppStarter
-#    in the background, waits for /health (HTTP 200, application/json,
-#    {"status":"UP"}), runs ${USER_STORIES_DIR}/acceptance-back against BASE_URL,
-#    and cleans up child processes and temp files on EXIT, INT, TERM, and HUP.
+#    module path from local JARs, picks a free port, starts JdkAppStarter
+#    in the background, waits for readiness, runs ${USER_STORIES_DIR}/acceptance-back
+#    against BASE_URL, and cleans up child processes and temp files on EXIT, INT,
+#    TERM, and HUP.
 #
 # 2. RECURRING OPERATIONAL NOTES (DO NOT DROP)
 #    - Always run via bash (or ./scripts/run-jdk-acceptance.sh), never /bin/zsh
 #      (zsh under `set -u` fails on BASH_SOURCE[0]).
 #    - Always build standalone with `mvn -f "$REPO_ROOT/deploy-jdk/pom.xml" package`
-#      (no root aggregator pom.xml; avoid `-pl` / `-am`).
-#    - Keep version 1.0.0 and Java 24 aligned in deploy-jdk/pom.xml.
-#    - JdkAppStarter resolves port from `server.port` -> `app.port` -> `8080`,
-#      and /health returns HTTP 200 with Content-Type: application/json and
-#      payload {"status":"UP"}.
+#      (no root aggregator pom.xml).
+#    - Keep version 1.1.0 and Java 24 aligned in deploy-jdk/pom.xml.
 #    - Pass expanded paths (never literal "$REPO_ROOT") to --module-path.
 #
 # 3. LAUNCH COMMAND
@@ -33,11 +30,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 POM_PATH="$REPO_ROOT/deploy-jdk/pom.xml"
-JAR_PATH="$REPO_ROOT/deploy-jdk/target/deploy-jdk-1.0.0.jar"
 
 M2_REPO="${M2_REPO:-$HOME/.m2/repository}"
-FT_VERSION="${FT_VERSION:-1.0.0}"
+FT_VERSION="${FT_VERSION:-1.1.0}"
+PERSISTENCE_VERSION="${PERSISTENCE_VERSION:-1.0.0}"
 ENGINE_VERSION="${ENGINE_VERSION:-1.0.0}"
+JAR_PATH="$REPO_ROOT/deploy-jdk/target/deploy-jdk-${FT_VERSION}.jar"
 
 USER_STORIES_DIR="${USER_STORIES_DIR:-}"
 ADMIN_USER="${ADMIN_USER:-admin}"
@@ -122,18 +120,6 @@ $(cat "$log_file" 2>/dev/null || true)"
 $(cat "$log_file" 2>/dev/null || true)"
 }
 
-resolve_acceptance_runner() {
-  local back_dir="$1"
-  local candidate
-  for candidate in "run-all.sh" "run.sh" "run-acceptance.sh"; do
-    if [[ -x "$back_dir/$candidate" || -f "$back_dir/$candidate" ]]; then
-      printf '%s\n' "$back_dir/$candidate"
-      return 0
-    fi
-  done
-  return 1
-}
-
 if [[ -z "$USER_STORIES_DIR" ]]; then
   fail "USER_STORIES_DIR must be set (e.g. USER_STORIES_DIR=../user-stories)."
 fi
@@ -148,7 +134,7 @@ if [[ ! -f "$POM_PATH" ]]; then
 fi
 
 log "Building deploy-jdk (${FT_VERSION}, Java 24) via $POM_PATH..."
-mvn -f "$POM_PATH" package
+mvn -f "$POM_PATH" package -DskipAcceptance=true
 
 if [[ ! -f "$JAR_PATH" ]]; then
   fail "Expected built JAR not found: $JAR_PATH"
@@ -158,7 +144,7 @@ MODULE_JARS=(
   "$JAR_PATH"
   "$M2_REPO/com/festivaltap/ports/$FT_VERSION/ports-$FT_VERSION.jar"
   "$M2_REPO/com/festivaltap/core/$FT_VERSION/core-$FT_VERSION.jar"
-  "$M2_REPO/com/festivaltap/persistence-jdk/$FT_VERSION/persistence-jdk-$FT_VERSION.jar"
+  "$M2_REPO/com/festivaltap/persistence-jdk/$PERSISTENCE_VERSION/persistence-jdk-$PERSISTENCE_VERSION.jar"
   "$M2_REPO/com/festivaltap/api-contract/$FT_VERSION/api-contract-$FT_VERSION.jar"
   "$M2_REPO/com/festivaltap/ingress-jdk/$FT_VERSION/ingress-jdk-$FT_VERSION.jar"
   "$M2_REPO/com/sugarcoatlabs/persistence-engines-core/$ENGINE_VERSION/persistence-engines-core-$ENGINE_VERSION.jar"
@@ -175,7 +161,7 @@ MODULE_PATH="$(IFS=:; echo "${MODULE_JARS[*]}")"
 if [[ -z "${PORT:-}" ]]; then
   PORT="$(pick_free_port)"
 fi
-export PORT
+export PORT APP_PORT="$PORT"
 export ADMIN_USER
 export ADMIN_PASS
 export BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT}/api/v1}"
@@ -192,25 +178,20 @@ SERVER_PID=$!
 
 wait_for_health "$PORT" "$SERVER_PID" "$SERVER_LOG"
 
-if false; then
-  log "Running acceptance runner: $runner"
-  bash "$runner"
-else
-  shopt -s nullglob
-  tests=("$ACCEPTANCE_BACK_DIR"/test-us-*.sh)
-  shopt -u nullglob
-  if (( ${#tests[@]} == 0 )); then
-    fail "No runner script or test-us-*.sh scripts found in $ACCEPTANCE_BACK_DIR"
-  fi
-  for test_script in "${tests[@]}"; do
-    base_name="$(basename "$test_script")"
-    if [[ "$base_name" == "test-us-06-07-authentication.sh" ]]; then
-      log "Skipping $base_name (access tests deferred)"
-      continue
-    fi
-    log "Running $test_script"
-    bash "$test_script"
-  done
+shopt -s nullglob
+tests=("$ACCEPTANCE_BACK_DIR"/test-us-*.sh)
+shopt -u nullglob
+if (( ${#tests[@]} == 0 )); then
+  fail "No test-us-*.sh scripts found in $ACCEPTANCE_BACK_DIR"
 fi
+for test_script in "${tests[@]}"; do
+  base_name="$(basename "$test_script")"
+  if [[ "$base_name" == "test-us-06-07-authentication.sh" ]]; then
+    log "Skipping $base_name (access tests deferred)"
+    continue
+  fi
+  log "Running $test_script"
+  bash "$test_script"
+done
 
 log "JDK acceptance gate passed."

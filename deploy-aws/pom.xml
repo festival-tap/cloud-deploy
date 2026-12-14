@@ -6,7 +6,7 @@
 
   <groupId>com.festivaltap</groupId>
   <artifactId>deploy-aws</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <packaging>jar</packaging>
 
   <name>Festival Tap — AWS Deployment Assembly</name>
@@ -14,12 +14,60 @@
 
   <properties>
     <maven.compiler.release>24</maven.compiler.release>
+    <maven.compiler.source>24</maven.compiler.source>
+    <maven.compiler.target>24</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <festivaltap.components.version>1.0.0</festivaltap.components.version>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+    <!-- Component versions: ports, core, ingress at 1.1.0; persistence pinned at 1.0.0 -->
+    <festivaltap.components.version>1.1.0</festivaltap.components.version>
+    <festivaltap.persistence.version>1.0.0</festivaltap.persistence.version>
+
     <junit.jupiter.version>5.12.0</junit.jupiter.version>
+    <maven.surefire.version>3.5.2</maven.surefire.version>
+    <maven.jar.version>3.4.2</maven.jar.version>
   </properties>
 
+  <repositories>
+    <repository>
+      <id>github-persistence</id>
+      <name>GitHub Packages — festival-tap/persistence</name>
+      <url>https://maven.pkg.github.com/festival-tap/persistence</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+    <repository>
+      <id>github-core</id>
+      <name>GitHub Packages — festival-tap/core</name>
+      <url>https://maven.pkg.github.com/festival-tap/core</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+    <repository>
+      <id>github-ports</id>
+      <name>GitHub Packages — festival-tap/ports</name>
+      <url>https://maven.pkg.github.com/festival-tap/ports</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+    <repository>
+      <id>github-sugarcoat-labs-core</id>
+      <name>GitHub Packages — sugarcoat-labs/persistence-engines-core</name>
+      <url>https://maven.pkg.github.com/sugarcoat-labs/persistence-engines-core</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+    <repository>
+      <id>github-sugarcoat-labs-dynamodb</id>
+      <name>GitHub Packages — sugarcoat-labs/persistence-engines-dynamodb</name>
+      <url>https://maven.pkg.github.com/sugarcoat-labs/persistence-engines-dynamodb</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+  </repositories>
+
   <dependencies>
+    <!-- Bumped to 1.1.0 -->
     <dependency>
       <groupId>com.festivaltap</groupId>
       <artifactId>ports</artifactId>
@@ -32,14 +80,18 @@
     </dependency>
     <dependency>
       <groupId>com.festivaltap</groupId>
-      <artifactId>persistence-aws</artifactId>
-      <version>${festivaltap.components.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>com.festivaltap</groupId>
       <artifactId>ingress-aws</artifactId>
       <version>${festivaltap.components.version}</version>
     </dependency>
+
+    <!-- Pinned at 1.0.0 -->
+    <dependency>
+      <groupId>com.festivaltap</groupId>
+      <artifactId>persistence-aws</artifactId>
+      <version>${festivaltap.persistence.version}</version>
+    </dependency>
+
+    <!-- Test-scope JUnit 5 framework dependencies -->
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
@@ -47,4 +99,21 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <sourceDirectory>src/main/java</sourceDirectory>
+    <testSourceDirectory>src/test/java</testSourceDirectory>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${maven.surefire.version}</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>${maven.jar.version}</version>
+      </plugin>
+    </plugins>
+  </build>
 </project>

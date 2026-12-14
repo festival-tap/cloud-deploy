@@ -8,11 +8,11 @@ set -euo pipefail
 # 1. PURPOSE & SCOPE
 #    Runs the HTTP Basic authorization acceptance suite
 #    (`test-us-06-07-authentication.sh`) against the authorized pure-JDK
-#    assembly (`com.festivaltap.deploy.jdk`, version 1.0.0). Builds/installs
-#    when stale or forced via --build / FORCE_BUILD=1, reuses an already-running
-#    server or launches `run-auth-jdk-app.sh`, polls readiness, runs
+#    assembly (`com.festivaltap.deploy.jdk`, version 1.1.0). Builds/installs
+#    when stale or forced via --build / FORCE_BUILD=1, starts `run-auth-jdk-app.sh`
+#    (unless `BASE_URL` or `REUSE_SERVER=1` is set), polls readiness, runs
 #    `test-us-06-07-authentication.sh`, prints server logs on failure, and cleans
-#    up only processes started by this script.
+#    up processes started by this script.
 #
 # 2. LAUNCH COMMANDS
 #    Default run:
@@ -32,7 +32,8 @@ ACCEPTANCE_BACK_DIR="${USER_STORIES_DIR}/acceptance-back"
 AUTH_TEST_SCRIPT="${ACCEPTANCE_BACK_DIR}/test-us-06-07-authentication.sh"
 POM_PATH="${DEPLOY_JDK_DIR}/pom.xml"
 M2_REPO="${M2_REPO:-${HOME}/.m2/repository}"
-FT_VERSION="${FT_VERSION:-1.0.0}"
+FT_VERSION="${FT_VERSION:-1.1.0}"
+REUSE_SERVER="${REUSE_SERVER:-0}"
 
 HOST="${HOST:-127.0.0.1}"
 PORT="${PORT:-18081}"
@@ -189,7 +190,7 @@ ensure_executable "${AUTH_TEST_SCRIPT}"
 
 if [[ -n "${BASE_URL:-}" ]] && probe_url "${BASE_URL}/dispenser"; then
   log "Server already ready at ${BASE_URL} — reusing it."
-elif resolved_existing="$(find_ready_base_url "${PORT}" || true)" && [[ -n "${resolved_existing}" ]]; then
+elif [[ "${REUSE_SERVER}" == "1" ]] && resolved_existing="$(find_ready_base_url "${PORT}" || true)" && [[ -n "${resolved_existing}" ]]; then
   BASE_URL="${resolved_existing}"
   log "Server already ready at ${BASE_URL} — reusing it."
 else

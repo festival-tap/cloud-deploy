@@ -7,14 +7,14 @@ set -euo pipefail
 #
 # 1. PURPOSE & SCOPE
 #    Provides a single zero-friction entry point for local pure-JDK acceptance
-#    testing (`com.festivaltap.deploy.jdk`, version 1.0.0). Automatically ensures
+#    testing (`com.festivaltap.deploy.jdk`, version 1.1.0). Automatically ensures
 #    runner permissions, checks whether the installed Maven artifact is missing
-#    or stale (or forced via --build / FORCE_BUILD=1), reuses an already-running
-#    server or starts one via `run-jdk-app.sh`, polls for readiness, runs the
-#    reusable `test-us-*.sh` suite in `${USER_STORIES_DIR}/acceptance-back`
-#    (skipping `test-us-06-07-authentication.sh`), prints server logs on
-#    failure, and cleans up only child processes started by this script on
-#    EXIT, INT, TERM, and HUP.
+#    or stale (or forced via --build / FORCE_BUILD=1), starts a fresh server via
+#    `run-jdk-app.sh` unless `BASE_URL` or `REUSE_SERVER=1` is explicitly
+#    requested, polls for readiness, runs the reusable `test-us-*.sh` suite in
+#    `${USER_STORIES_DIR}/acceptance-back` (skipping
+#    `test-us-06-07-authentication.sh`), prints server logs on failure, and
+#    cleans up child processes started by this script on EXIT, INT, TERM, and HUP.
 #
 # 2. OPERATIONAL NOTES
 #    - Always invoke via bash (e.g., `/usr/bin/env bash .../scripts/run-all.sh`),
@@ -29,7 +29,7 @@ set -euo pipefail
 #      server session is never interrupted.
 #
 # 3. LAUNCH COMMANDS
-#    Default run (auto-build if needed, start/stop server if not already up):
+#    Default run (auto-build if needed, start/stop server):
 #      /usr/bin/env bash /Users/alba/mydev/festival-tap/cloud-deploy/scripts/run-all.sh
 #    Force rebuild:
 #      /usr/bin/env bash /Users/alba/mydev/festival-tap/cloud-deploy/scripts/run-all.sh --build
@@ -44,8 +44,10 @@ USER_STORIES_DIR="${USER_STORIES_DIR:-${REPO_ROOT}/user-stories}"
 ACCEPTANCE_BACK_DIR="${USER_STORIES_DIR}/acceptance-back"
 POM_PATH="${DEPLOY_JDK_DIR}/pom.xml"
 M2_REPO="${M2_REPO:-${HOME}/.m2/repository}"
-FT_VERSION="${FT_VERSION:-1.0.0}"
+FT_VERSION="${FT_VERSION:-1.1.0}"
+PERSISTENCE_VERSION="${PERSISTENCE_VERSION:-1.0.0}"
 ENGINE_VERSION="${ENGINE_VERSION:-1.0.0}"
+REUSE_SERVER="${REUSE_SERVER:-0}"
 
 HOST="${HOST:-127.0.0.1}"
 PORT="${PORT:-18080}"
@@ -205,15 +207,16 @@ wait_for_server() {
 
 if [[ -n "${BASE_URL:-}" ]] && probe_url "${BASE_URL}/dispenser"; then
   log "Server already ready at ${BASE_URL} — reusing it."
-elif resolved_existing="$(find_ready_base_url "${PORT}" || true)" && [[ -n "${resolved_existing}" ]]; then
+elif [[ "${REUSE_SERVER}" == "1" ]] && resolved_existing="$(find_ready_base_url "${PORT}" || true)" && [[ -n "${resolved_existing}" ]]; then
   BASE_URL="${resolved_existing}"
   log "Server already ready at ${BASE_URL} — reusing it."
 else
   ensure_built
   ensure_executable "${SCRIPT_DIR}/run-jdk-app.sh"
   : > "${SERVER_LOG}"
-  log "Starting pure-JDK server (target port ${PORT})..."
-  PORT="${PORT}" SERVER_PORT="${PORT}" APP_PORT="${PORT}" \
+  log "Starting pure-JDK server (target port ${PORT}, FT_VERSION=${FT_VERSION})..."
+  FT_VERSION="${FT_VERSION}" PERSISTENCE_VERSION="${PERSISTENCE_VERSION}" ENGINE_VERSION="${ENGINE_VERSION}" \
+    PORT="${PORT}" SERVER_PORT="${PORT}" APP_PORT="${PORT}" \
     "${SCRIPT_DIR}/run-jdk-app.sh" "${PORT}" >"${SERVER_LOG}" 2>&1 &
   SERVER_PID=$!
   STARTED_BY_US=1

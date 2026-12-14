@@ -17,7 +17,7 @@ SKIP_BUILD="${SKIP_BUILD:-false}"
 
 if [[ "${SKIP_BUILD}" != "true" ]]; then
   echo "[run-auth-jdk-app] Packaging deploy-jdk..."
-  mvn -f "${POM_FILE}" package -DskipTests -q
+  mvn -f "${POM_FILE}" package -DskipTests -DskipAcceptance=true -q
 fi
 
 APP_JAR="$(find "${MODULE_DIR}/target" -maxdepth 1 -name 'deploy-jdk-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
