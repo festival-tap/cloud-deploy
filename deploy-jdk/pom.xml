@@ -12,19 +12,19 @@
   <name>Festival Tap — Pure-JDK Deployment Assembly</name>
   <description>
     Standalone pure-JDK runtime assembly (JPMS module com.festivaltap.deploy.jdk)
-    for festival-tap/cloud-deploy. Provides a lightweight local HTTP/health
-    entry point without AWS SDK or cloud-specific runtime dependencies.
+    for festival-tap/cloud-deploy. Provides a local pure-JDK HTTP runtime and
+    shared deployment contracts without AWS SDK or cloud-specific runtime
+    dependencies.
 
-    Why user-stories is NOT in &lt;dependencies&gt;:
-    1. Black-box boundary: user-stories is an external acceptance harness suite
-    (acceptance-back / acceptance-front) that exercises the running server
-    over HTTP/JSON using BASE_URL—not a compile-time Java library.
-    2. Decoupled build &amp; execution lifecycle: scripts/run-jdk-acceptance.sh
-    builds and starts this assembly first, waits for readiness, and then
-    invokes ${USER_STORIES_DIR}/acceptance-back externally.
-    3. Pure-JDK isolation: keeping acceptance test runners out of the JPMS
-    module graph and Maven classpath preserves clean separation between
-    the system under test (SUT) and external verification suites.
+    Acceptance verification boundary:
+    1. JUnit TCK harness: com.festivaltap.deploy.jdk.acceptance.tck runs
+    user-stories/acceptance-back/test-us-*.sh scripts in-process via JUnit
+    against PureJdkAppFactory and AuthorizedJdkHttpServerLifecycle.
+    2. Decoupled test assets: user-stories remains an external repository/suite
+    resolved via USER_STORIES_DIR or sibling path lookup—never a compile-time
+    Java dependency of the SUT.
+    3. Pure-JDK isolation: keeping cloud SDKs and external test runners out of
+    the main JPMS module graph preserves strict compile-time isolation.
   </description>
 
   <properties>
@@ -42,8 +42,8 @@
     <maven.surefire.version>3.5.2</maven.surefire.version>
     <maven.jar.version>3.4.2</maven.jar.version>
     <maven.dependency.version>3.6.1</maven.dependency.version>
-    <exec-maven-plugin.version>3.5.0</exec-maven-plugin.version>
     <skipAcceptance>false</skipAcceptance>
+    <user.stories.dir>${project.basedir}/../../user-stories</user.stories.dir>
   </properties>
 
   <repositories>
@@ -86,8 +86,8 @@
 
   <!--
     Intentionally no <dependencies> entry for user-stories:
-    acceptance tests run out-of-process against the live HTTP endpoint
-    (BASE_URL) orchestrated by scripts/run-jdk-acceptance.sh.
+    TCK tests discover and invoke external test-us-*.sh scripts from
+    USER_STORIES_DIR / user.stories.dir against running HTTP assemblies.
   -->
   <dependencies>
     <!-- Bumped to 1.1.0 -->
@@ -143,6 +143,15 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>${maven.surefire.version}</version>
+        <configuration>
+          <skipTests>${skipAcceptance}</skipTests>
+          <systemPropertyVariables>
+            <user.stories.dir>${user.stories.dir}</user.stories.dir>
+          </systemPropertyVariables>
+          <environmentVariables>
+            <USER_STORIES_DIR>${user.stories.dir}</USER_STORIES_DIR>
+          </environmentVariables>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -172,79 +181,6 @@
             <configuration>
               <outputDirectory>${project.build.directory}/modules</outputDirectory>
               <includeScope>runtime</includeScope>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
-
-      <plugin>
-        <groupId>org.codehaus.mojo</groupId>
-        <artifactId>exec-maven-plugin</artifactId>
-        <version>${exec-maven-plugin.version}</version>
-        <executions>
-          <execution>
-            <id>run-all-acceptance</id>
-            <phase>verify</phase>
-            <goals>
-              <goal>exec</goal>
-            </goals>
-            <configuration>
-              <skip>${skipAcceptance}</skip>
-              <executable>bash</executable>
-              <workingDirectory>${project.basedir}/../scripts</workingDirectory>
-              <arguments>
-                <argument>run-all.sh</argument>
-              </arguments>
-              <environmentVariables>
-                <USER_STORIES_DIR>${project.basedir}/../../user-stories</USER_STORIES_DIR>
-                <RUNNING_INSIDE_MAVEN>1</RUNNING_INSIDE_MAVEN>
-              </environmentVariables>
-            </configuration>
-          </execution>
-          <execution>
-            <id>run-auth-acceptance</id>
-            <phase>verify</phase>
-            <goals>
-              <goal>exec</goal>
-            </goals>
-            <configuration>
-              <skip>${skipAcceptance}</skip>
-              <executable>bash</executable>
-              <workingDirectory>${project.basedir}/../scripts</workingDirectory>
-              <arguments>
-                <argument>run-auth-acceptance.sh</argument>
-              </arguments>
-              <environmentVariables>
-                <USER_STORIES_DIR>${project.basedir}/../../user-stories</USER_STORIES_DIR>
-                <RUNNING_INSIDE_MAVEN>1</RUNNING_INSIDE_MAVEN>
-                <SKIP_BUILD>true</SKIP_BUILD>
-                <PORT>18081</PORT>
-                <ADMIN_USER>admin</ADMIN_USER>
-                <ADMIN_PASS>admax</ADMIN_PASS>
-              </environmentVariables>
-            </configuration>
-          </execution>
-          <execution>
-            <id>run-auth-acceptance-full</id>
-            <phase>verify</phase>
-            <goals>
-              <goal>exec</goal>
-            </goals>
-            <configuration>
-              <skip>${skipAcceptance}</skip>
-              <executable>bash</executable>
-              <workingDirectory>${project.basedir}/../scripts</workingDirectory>
-              <arguments>
-                <argument>run-auth-acceptance-full.sh</argument>
-              </arguments>
-              <environmentVariables>
-                <USER_STORIES_DIR>${project.basedir}/../../user-stories</USER_STORIES_DIR>
-                <RUNNING_INSIDE_MAVEN>1</RUNNING_INSIDE_MAVEN>
-                <SKIP_BUILD>true</SKIP_BUILD>
-                <PORT>18082</PORT>
-                <ADMIN_USER>admin</ADMIN_USER>
-                <ADMIN_PASS>admax</ADMIN_PASS>
-              </environmentVariables>
             </configuration>
           </execution>
         </executions>
